@@ -78,14 +78,18 @@ Khác quy trình tin tức ở bảy chỗ:
 2. **Frontmatter STORYBOARD** ghi `format: 1920x1080` và `lang: vi`. Thêm `title:` để
    `video:join` lấy làm tên chương. Vùng an toàn là y 120 tới 860, x 130 tới 1790.
    Dải phụ đề y 900 tới 1080, logo Evose góc trên phải.
-3. **Độ dài chương** nhắm 2 phút 30 tới 2 phút 50, tức khoảng 540 tới 620 chữ, 11 tới 13 khung,
-   mỗi khung 2 tới 3 câu, khoảng 50 chữ. Con số tính từ tốc độ đo thật của giọng bài giảng ở
-   speed 1.06: 3,7 chữ mỗi giây. Đo trên chương 3 tập 6 ngày 17/11/2026, 494 chữ lời đọc ra
-   132,1 giây, 10 khung. Đổi giọng hay đổi speed thì đo lại. Được dùng thuật ngữ, nhưng lần đầu nhắc phải giải
+3. **Độ dài chương** nhắm 2 phút 30 tới 2 phút 50, tức khoảng 540 tới 600 chữ, 11 tới 13 khung,
+   mỗi khung 2 tới 3 câu, khoảng 50 chữ. Tốc độ đo thật trên sáu chương của một tập 17 phút,
+   giọng bài giảng ở speed 1.06, dao động từ 3,37 tới 3,7 chữ mỗi giây. Ở mức chậm nhất, 600 chữ
+   ra khoảng 2 phút 58, nên chương giọng chậm thì giữ quanh 570 chữ. Đổi giọng hay đổi speed thì đo lại. Được dùng thuật ngữ, nhưng lần đầu nhắc phải giải
    thích bằng tiếng Việt đời thường. Số vẫn viết ra chữ. Thẻ cảm xúc vẫn là bảy thẻ ở Bước 2.
 4. **Khung mở và kết** lấy từ `$DIR/brand/open.html` và `$DIR/brand/close.html` của hồ sơ.
    Khung mở có chỗ chừa `__EPISODE__ __CHAPTER__ __HEADLINE__ __SUB__`. Khung kết chỉ dùng ở
    chương cuối của tập.
+   - Khung mở dài 4 tới 5 giây, đúng một câu lời đọc ngắn. Khung vẽ xong trước giây 0,3.
+   - Không mở chương bằng câu nhắc lại "Chương trước…".
+   - Chỉ cuối chương được có một câu nhá chương sau. Chương đầu giữ câu nhá, chương cuối
+     thay bằng câu kêu gọi ở mục 5.
 5. **Câu "Truy cập evose.ai để tạo ra trợ lý AI của riêng bạn."** chỉ có ở khung cuối của
    chương cuối mỗi tập. Mục 6 của Bước 2 không áp cho các chương khác. Chương giữa kết bằng
    câu bắc cầu sang chương sau.
@@ -106,9 +110,13 @@ npm run video:join -- output/tap-06 <dir chương 1> <dir chương 2> ... \
 
 - Đầu vào là `renders/final.mp4` của từng chương. Lệnh đo từng file bằng ffprobe. Lệch khổ,
   fps, codec, tần số lấy mẫu hay số kênh thì dừng và nêu tên chương lệch.
-- Nối nguyên luồng, không mã hoá lại hình. Ra `output/tap-06/tap.mp4` (đổi tên bằng `--out`).
-- `--music` trải một bản nhạc dưới cả tập ở âm lượng 0.12 (`--music-volume` để đổi), lặp nếu
-  ngắn hơn, tắt dần 4 giây cuối. Bỏ `--music` thì tập không có nhạc nền.
+- Một lượt `video:join` giao hai thứ:
+  1. Cả tập liền một file, mặc định `output/tap-06/tap.mp4` (đổi tên bằng `--out`).
+  2. Xuất thêm từng chương thành video riêng, để đăng lẻ từng chương.
+     Mặc định lệnh xuất thêm `chuong-NN-<slug>.mp4` cho từng chương và file `chuong.txt` liệt kê tên. Tắt bằng `--no-split`. Nhạc nền mặc định 0,18, cắt 4 giây đuôi nhạc bằng `--music-trim-tail`, cả tập và từng chương chuẩn hoá về -14 LUFS.
+- Cách nối, âm lượng nhạc, tên file từng chương và cờ bật tắt phần tách chương đọc ở phần
+  ghi chú đầu file `src/video/join.ts`. Đừng chép số từ đây, số ở đó mới là số đang chạy.
+- `--music` trải một bản nhạc dưới cả tập. Bỏ `--music` thì tập không có nhạc nền.
 - Ghi `output/tap-06/chapters.txt` theo định dạng mốc chương YouTube, dòng đầu `00:00`. Dán
   nguyên vào mô tả video. YouTube chỉ hiện mốc khi có từ 3 chương, mỗi chương từ 10 giây.
   Lệnh in cảnh báo nếu tập không đạt.
@@ -217,6 +225,9 @@ Theo đúng khuôn của `docs/vi-du-video/ai-my-canh-tranh-gia/STORYBOARD.md`:
    Không quãng nào quá 1,5 giây đứng yên. Hình chính chiếm 40–60% khung. Không front-load.
 5. **Chuyển cảnh:** Frame 1 là `cut`. Còn lại chọn 2–3 kiểu trong
    `crossfade | blur-crossfade | push-slide UP | zoom-through` và lặp lại.
+   **Khổ ngang 16:9 cấm `push-slide UP`**: cú đẩy lên kéo nội dung khung sau đi qua dải logo
+   ở mép trên và dải phụ đề ở đáy khung. Khổ ngang chỉ chọn trong
+   `crossfade | blur-crossfade | zoom-through`.
 6. **Frame 1 và khung cuối** là khung thương hiệu (bước 6), ghi `blueprint: logo-assemble-lockup`.
 7. Không logo thật của hãng khác, chỉ chip chữ. Không bịa số ngoài lời đọc.
 
@@ -266,7 +277,7 @@ npm run video:build -- $DIR --no-render   # ghép + lint
 npx hyperframes snapshot --at <3 mốc mỗi khung> --no-end --timeout 15000   # chạy trong $DIR
 ```
 
-Xem contact sheet ở `$DIR/snapshots/`. Lỗi rõ (chữ bị cắt, đè nhau, ra ngoài vùng
+Xem ảnh chụp ở `$DIR/.hyperframes/artifacts/snapshots/<id>/`, mỗi lượt chụp một thư mục `<id>` riêng. Lỗi rõ (chữ bị cắt, đè nhau, ra ngoài vùng
 y 290–1520) thì sửa hoặc giao lại worker kèm mô tả lỗi.
 
 Khổ ngang 16:9 (hồ sơ `ai-engineer`) dùng bộ số khác, lấy từ

@@ -57,15 +57,21 @@ nối các chương thành một tập 12 tới 18 phút.
   không giao worker. Code hiện từng dòng, dòng đang nói tới sáng lên bằng màu nhấn, các dòng
   khác mờ đi. Cách điền và cách escape ký tự `< > &` xem README của bộ.
 - Ảnh thật chỉ dùng khi gói có dòng asset_candidates, đường dẫn dạng assets/<file>.
+- **Không dùng ký tự ✓ (U+2713) hay ✔ (U+2714).** Cả Hanken Grotesk lẫn JetBrains Mono đều
+  không có hai glyph này, trình duyệt sẽ vẽ bằng font hệ thống lệch nét hoặc ra ô trống.
+  Cần dấu đạt thì viết chữ "Đạt" trong chip, hoặc dùng SVG nội tuyến:
+  `<svg width="32" height="32" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`.
 
 ### Lời đọc kiểu bài giảng (đè lên luật lời đọc TikTok của skill)
 
 1. **Được dùng thuật ngữ**, nhưng lần đầu nhắc thì giải thích ngay bằng tiếng Việt đời thường.
    Ví dụ: "agent, tức là một chương trình tự quyết bước tiếp theo".
 2. **Mỗi khung 2 tới 3 câu.** Vẫn kể một mạch, nối bằng "vì", "nên", "còn", "mà".
-3. **Một chương nhắm 2 phút 30 tới 2 phút 50**, tức khoảng 540 tới 620 chữ, chia 11 tới 13 khung. Trần cứng: cả SCRIPT.md tối đa 2900 ký tự lời đọc (`src/video/voice.ts:39`), khoảng 630 chữ,
-   mỗi khung khoảng 50 chữ. Tốc độ đo thật của giọng bài giảng ở speed 1.06 là 3,7 chữ mỗi
-   giây: chương 3 tập 6 có 494 chữ lời đọc ra 132,1 giây.
+3. **Một chương nhắm 2 phút 30 tới 2 phút 50**, tức khoảng 540 tới 600 chữ, chia 11 tới 13 khung.
+   Trần cứng: cả SCRIPT.md tối đa 2900 ký tự lời đọc (`src/video/voice.ts:39`), khoảng 630 chữ,
+   mỗi khung khoảng 50 chữ. Tốc độ đo thật trên sáu chương của một tập 17 phút dao động từ
+   3,37 tới 3,7 chữ mỗi giây. Ở mức chậm nhất, 600 chữ ra khoảng 2 phút 58, nên chương nào
+   giọng đọc chậm thì giữ quanh 570 chữ.
 4. **Số viết ra chữ** vì TTS đọc nghĩa đen: "tám mươi phần trăm", "GPT năm chấm năm".
    Không emoji, URL, ký hiệu `% $ & # + =` trong lời đọc. Tên hàm hay tên biến thì đọc
    thành lời: "hàm run agent", không đọc dấu gạch dưới.
@@ -74,6 +80,12 @@ nối các chương thành một tập 12 tới 18 phút.
 6. **Câu "Truy cập evose.ai để tạo ra trợ lý AI của riêng bạn." CHỈ có ở khung cuối của
    chương cuối mỗi tập**, kèm `**Pad:** 0.5`. Các chương khác kết bằng câu bắc cầu sang
    chương sau, không có câu kêu gọi.
+   - **Khung mở mỗi chương dài 4 tới 5 giây**, đúng một câu lời đọc ngắn nêu chương này
+     làm gì. Khung mở vẽ xong trước giây 0,3, nên lời đọc vào ngay giây đầu được.
+   - **Không mở chương bằng câu nhắc lại** kiểu "Chương trước…". Nối nhiều chương thành
+     một tập thì người xem vừa nghe chương trước xong, nhắc lại là thừa.
+   - **Chỉ cuối chương được có một câu nhá chương sau.** Chương đầu tập giữ câu nhá này.
+     Chương cuối tập thay câu nhá bằng câu kêu gọi ở trên.
 7. Cấm: "Cảm ơn bạn đã theo dõi", "trong video này", "hãy cùng", "tóm lại", "có thể thấy".
 
 ### Kiểm sau khi viết khung
@@ -84,7 +96,7 @@ nối các chương thành một tập 12 tới 18 phút.
   mọi phần tử nằm trong y 120–860 và x 130–1790, không chạm vùng logo, chữ không đè nhau,
   cỡ chữ không dưới mức tối thiểu, không vế nào trống khi lời đọc đã nói tới.
 - Chụp ảnh để kiểm là việc của Claude ở Bước 8 của skill `create-video`, chạy sau
-  `video:build --no-render`. Khung nào lỗi thì Claude giao lại kèm mô tả lỗi và mốc giây.
+  `video:build --no-render`. Ảnh nằm ở `.hyperframes/artifacts/snapshots/<id>/`. Khung nào lỗi thì Claude giao lại kèm mô tả lỗi và mốc giây.
 
 ### Font
 

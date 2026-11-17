@@ -110,6 +110,29 @@ describe("hồ sơ ai-engineer khai khổ ngang 1920×1080", () => {
     expect(placeholders(close)).toEqual(["__DURATION__", "__ID__"]);
   });
 
+  test("khung kết không đặt logo giữa khung, vì lớp phủ đã có logo góc trên phải", () => {
+    const close = read("brand", "close.html");
+    expect(close).not.toMatch(/<img/);
+    expect(close).not.toMatch(/aec-logo/);
+    expect(close).toContain("Trở thành AI Engineer từ con số không");
+  });
+
+  test("khung mở vẽ xong mọi phần tử trước giây 0,3", () => {
+    const open = read("brand", "open.html");
+    expect(open).toMatch(/var READY = 0\.3;/);
+    // Mọi tween vào khung bắt đầu ở giây 0 và kéo dài đúng READY.
+    const intros = [...open.matchAll(/tl\.fromTo\("\.aeo-(?!bg|stage)[a-z-]+",.*duration: ([^,]+), ease: ease \}, ([\d.]+)\);/g)];
+    expect(intros.length).toBe(5);
+    for (const m of intros) {
+      expect(m[1]).toBe("READY");
+      expect(Number(m[2])).toBe(0);
+    }
+  });
+
+  test("khung mở không còn ba cột xanh trông như biểu đồ", () => {
+    expect(read("brand", "open.html")).not.toMatch(/aeo-bar/);
+  });
+
   test("câu kêu gọi evose.ai chỉ ở chương cuối của tập", () => {
     expect(read("brand", "rules.md")).toMatch(/CHỈ có ở khung cuối của\s+chương cuối mỗi tập/);
   });

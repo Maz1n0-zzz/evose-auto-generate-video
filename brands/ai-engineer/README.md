@@ -25,7 +25,7 @@ Bộ `mazino` cũng là khổ ngang nhưng nền tối và tiếng Anh. Bộ nà
 | `brand/rules.md` | Luật cứng cho mọi khung và luật lời đọc bài giảng. `video:packets` nhét vào `_dispatch.md`. |
 | `brand/frame.md` | Hợp đồng bố cục và token màu. Worker đọc qua `<dir>/frame.md`, phụ đề lấy màu từ đây. |
 | `brand/open.html` | Khung mở chương. Chỗ chừa xem bên dưới. |
-| `brand/close.html` | Khung kết tập, chỉ thay `__ID__` và `__DURATION__`. |
+| `brand/close.html` | Khung kết tập, chỉ thay `__ID__` và `__DURATION__`. Không có logo giữa khung. |
 | `brand/code.html` | Khung chiếu code chạy từng dòng. Chép thẳng từ đây, xem mục bên dưới. |
 | `overlays/overlay-frame-ai-engineer.png` | Lớp phủ 1920×1080, chỉ có logo Evose ở x 1711–1856, y 44–80. |
 | `overlays/overlay-frame-ai-engineer.html` | Bản gốc của lớp phủ, sửa rồi chụp lại. |
@@ -35,14 +35,16 @@ Bộ `mazino` cũng là khổ ngang nhưng nền tối và tiếng Anh. Bộ nà
 Không có `voice.json` và `caption-skin.html`. Giọng lấy từ `.env.local`, tức giọng tiếng Việt
 mặc định. Phụ đề dùng skin mặc định, màu lấy từ `frame.md`.
 
-Tốc độ đọc đo trên chương thử ngày 17/11/2026:
+Tốc độ đọc đo trên sáu chương của một tập 17 phút:
 
-| Số chữ | Thời lượng | Tốc độ |
-|---|---|---|
-| 494 chữ | 132 giây | 3,7 chữ mỗi giây |
+| Mức | Tốc độ |
+|---|---|
+| Chậm nhất | 3,37 chữ mỗi giây |
+| Nhanh nhất | 3,7 chữ mỗi giây |
 
-Một chương 2:30 tới 2:50 vì vậy cần khoảng 540 tới 620 chữ lời đọc, chia 11 tới 13 khung. Không vượt 630 chữ vì `video:voice` chỉ nhận tối đa 2900 ký tự. Số cũ 3,1 chữ mỗi giây
-làm chương thử ngắn hơn dự kiến.
+Một chương 2:30 tới 2:50 vì vậy cần khoảng 540 tới 600 chữ lời đọc, chia 11 tới 13 khung.
+Ở mức chậm nhất, 600 chữ ra khoảng 2:58, nên chương giọng chậm thì giữ quanh 570 chữ.
+Không vượt 630 chữ vì `video:voice` chỉ nhận tối đa 2900 ký tự.
 
 ## Lắp vào một chương
 
@@ -71,12 +73,23 @@ Chép `brand/open.html` vào `compositions/frames/01-<tên>.html` rồi thay:
 | `__HEADLINE__` | tên chương | khoảng 40 ký tự, 2 dòng ở 96px |
 | `__SUB__` | một câu tóm ý chương | khoảng 90 ký tự, 2 dòng ở 38px |
 
-Tên series in sẵn ở cột phải. Khung mở có con trỏ nhấp nháy và ba vạch nhún nhẹ mỗi 2 giây,
-đều đặt bằng `tl.set` hoặc tween hữu hạn nên tua tới giây nào cũng ra cùng một hình.
+Tên series in sẵn ở cột phải. Mọi phần tử vào cùng lúc và vẽ xong trước giây 0,3, vì lời đọc
+bắt đầu ngay giây 0. Bản cũ cho từng phần tử nối đuôi nhau tới giây 1,85, nên giây đầu tập chỉ
+có thẻ TẬP trên nền trống. Ba cột xanh ở cột phải đã bỏ, vì chúng trông như biểu đồ cột không có số.
+Sau khi vẽ xong, con trỏ nhấp nháy bằng `tl.set`, lưới trôi và camera đẩy 3%, nên khung không đứng yên.
+
+### Khung mở trong một tập nối nhiều chương
+
+- Khung mở mỗi chương dài 4 tới 5 giây, đúng một câu lời đọc ngắn.
+- Không mở chương bằng câu nhắc lại "Chương trước…".
+- Chỉ cuối chương được có một câu nhá chương sau. Chương đầu giữ câu nhá. Chương cuối thay
+  câu nhá bằng câu kêu gọi evose.ai.
 
 ## Khung kết
 
 Chép `brand/close.html` vào `compositions/frames/NN-ket.html`, thay `__ID__` và `__DURATION__`.
+Khung kết chỉ có tên series và `evose.ai`, không có logo giữa khung. Logo Evose đã nằm ở góc trên
+phải của lớp phủ suốt video, đặt thêm một logo lớn ở giữa là lặp hai lần trên cùng một hình.
 Chỉ dùng ở chương cuối của tập, cùng khung có câu "Truy cập evose.ai để tạo ra trợ lý AI của riêng bạn."
 Chương giữa tập kết bằng một khung nội dung có câu bắc cầu sang chương sau.
 

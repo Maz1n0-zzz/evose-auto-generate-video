@@ -2,9 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { segmentLengths } from "./join-mix.js";
 import {
-  buildConcatList,
-  buildJoinArgs,
   chapterOffsets,
   chapterTitle,
   chaptersTxt,
@@ -27,6 +26,7 @@ const info = (over: Partial<MediaInfo> = {}): MediaInfo => ({
   sampleRate: 44100,
   channels: 2,
   duration: 150,
+  audioDuration: 150,
   ...over,
 });
 
@@ -66,6 +66,9 @@ describe("chaptersTxt", () => {
       "00:00 Mở\n01:35 Vấn đề\n03:45 Tự xây\n",
     );
   });
+  test("mốc chương tính cả quãng nghỉ 0,8 giây chèn giữa các chương", () => {
+    expect(chaptersTxt(["A", "B", "C"], segmentLengths([59.5, 60, 30], 0.8, 2.5))).toBe("00:00 A\n01:00 B\n02:01 C\n");
+  });
   test("tập vượt một giờ thì mọi mốc từ một giờ trở đi ghi h:mm:ss", () => {
     expect(chaptersTxt(["A", "B"], [3600, 10])).toBe("00:00 A\n1:00:00 B\n");
   });
@@ -95,7 +98,12 @@ describe("parseProbe", () => {
     format: { duration: "151.234000" },
   });
   test("rút đủ trường cần so", () => {
-    expect(parseProbe(json, "ch1")).toEqual(info({ duration: 151.234 }));
+    expect(parseProbe(json, "ch1")).toEqual(info({ duration: 151.234, audioDuration: 151.234 }));
+  });
+  test("luồng tiếng có độ dài riêng thì lấy nó, để tắt dần đúng cuối tiếng", () => {
+    const d = JSON.parse(json);
+    d.streams[1].duration = "150.900000";
+    expect(parseProbe(JSON.stringify(d), "ch1").audioDuration).toBe(150.9);
   });
   test("thiếu luồng tiếng thì báo rõ tên chương", () => {
     const noAudio = JSON.stringify({ streams: [JSON.parse(json).streams[0]], format: { duration: "1" } });
@@ -131,46 +139,24 @@ describe("checkCompat", () => {
   });
 });
 
-describe("buildConcatList", () => {
-  test("mỗi file một dòng, dấu nháy đơn trong đường dẫn được escape", () => {
-    expect(buildConcatList(["/a/b.mp4", "/x/it's.mp4"])).toBe("file '/a/b.mp4'\nfile '/x/it'\\''s.mp4'\n");
-  });
-});
-
-describe("buildJoinArgs", () => {
-  test("không nhạc: chép nguyên luồng, không mã hoá lại", () => {
-    const a = buildJoinArgs({ listPath: "/l.txt", out: "/o.mp4", total: 300 });
-    expect(a).toEqual([
-      "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "/l.txt",
-      "-c", "copy", "-movflags", "+faststart", "/o.mp4",
-    ]);
-  });
-  test("có nhạc: hình vẫn chép nguyên, nhạc lặp, nhỏ dưới giọng, tắt dần ở cuối", () => {
-    const a = buildJoinArgs({ listPath: "/l.txt", out: "/o.mp4", total: 300, music: "/m.mp3", volume: 0.1, fadeOut: 4 });
-    const s = a.join(" ");
-    expect(s).toContain("-stream_loop -1 -i /m.mp3");
-    expect(s).toContain("-map 0:v -c:v copy");
-    expect(s).toMatch(/volume=0\.1/);
-    expect(s).toMatch(/afade=t=out:st=296:d=4/);
-    expect(s).toMatch(/amix=inputs=2:duration=first/);
-    expect(s).toContain("-t 300");
-  });
-  test("tập ngắn hơn quãng tắt dần thì tắt dần từ giây 0, không ra số âm", () => {
-    const s = buildJoinArgs({ listPath: "/l", out: "/o", total: 2, music: "/m", fadeOut: 4 }).join(" ");
-    expect(s).toMatch(/afade=t=out:st=0:d=2/);
-  });
-});
-
 describe("parseJoinArgs", () => {
   test("thư mục tập, các chương, cờ nhạc và tên chương", () => {
     expect(
       parseJoinArgs(["ep", "c1", "c2", "c3", "--music", "m.mp3", "--title", "Mở", "--title", "Hai", "--title", "Ba"]),
-    ).toEqual({ episode: "ep", chapters: ["c1", "c2", "c3"], music: "m.mp3", titles: ["Mở", "Hai", "Ba"], out: "tap.mp4", volume: 0.12 });
+    ).toEqual({ episode: "ep", chapters: ["c1", "c2", "c3"], music: "m.mp3", titles: ["Mở", "Hai", "Ba"], out: "tap.mp4", volume: 0.18, split: true, trimTail: 4 });
   });
   test("đổi tên file ra và âm lượng nhạc", () => {
     const r = parseJoinArgs(["ep", "c1", "--out", "tap-06.mp4", "--music-volume", "0.2"]);
     expect(r.out).toBe("tap-06.mp4");
     expect(r.volume).toBe(0.2);
+  });
+  test("--no-split tắt tách chương, --music-trim-tail đổi đoạn đuôi cắt khỏi nhạc", () => {
+    const r = parseJoinArgs(["ep", "c1", "--no-split", "--music-trim-tail", "0"]);
+    expect(r.split).toBe(false);
+    expect(r.trimTail).toBe(0);
+  });
+  test("--music-trim-tail âm thì ném lỗi", () => {
+    expect(() => parseJoinArgs(["ep", "c1", "--music-trim-tail", "-1"])).toThrow(/music-trim-tail/);
   });
   test("thiếu chương thì ném lỗi", () => {
     expect(() => parseJoinArgs(["ep"])).toThrow(/ít nhất một/);

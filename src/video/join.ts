@@ -8,23 +8,49 @@
  *   1. Đo từng chương bằng ffprobe. Lệch khổ, fps, codec, tần số lấy mẫu hay số kênh
  *      thì DỪNG, nêu tên chương và trường lệch. Nối bừa hai luồng khác nhau thì
  *      `-c copy` ra file hỏng tiếng hoặc hình đứng giữa chừng.
- *   2. Nối bằng concat demuxer, chép nguyên luồng, không mã hoá lại hình.
- *   3. Tuỳ chọn trải MỘT bản nhạc nền liền dưới cả tập: lặp nếu ngắn hơn, nhỏ dưới
- *      giọng, tắt dần ở cuối. Chương dựng KHÔNG có nhạc riêng (đừng chạy video:music).
- *   4. Ghi `chapters.txt` dạng mốc chương YouTube, tính từ độ dài đo thật.
+ *   2. Dựng lại cả tập bằng một filter graph (mã hoá lại hình ở crf 15): mỗi chương tắt
+ *      tiếng dần 150 ms ở cuối, chèn 0,8 giây nghỉ giữa hai chương (giữ khung cuối, tiếng
+ *      lặng), cuối tập thêm 2,5 giây đuôi giữ khung cuối. Bản cũ chép nguyên luồng nên mối
+ *      nối chỉ còn 0,1–0,2 giây và SFX bị cắt cứng ở mối nối.
+ *   3. Tuỳ chọn trải MỘT bản nhạc nền liền dưới cả tập: cắt đoạn đuôi tự tắt của bản nhạc,
+ *      lặp bằng crossfade 3 giây, vào 0,5 giây, tắt dần trong 2,5 giây đuôi. Chương dựng
+ *      KHÔNG có nhạc riêng (đừng chạy video:music).
+ *   4. Loudnorm hai lượt về −14 LUFS, đỉnh thật −1,5 dBTP.
+ *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả quãng nghỉ chèn thêm.
+ *   6. Mặc định tách thêm từng chương thành video riêng `chuong-NN-<slug>.mp4` (cùng nhạc,
+ *      nhạc chạy lại từ đầu, cùng đuôi và cùng loudnorm), kèm `chuong.txt` liệt kê tên.
  *
  * Cờ:
- *   --music <file>         nhạc nền cho cả tập
- *   --music-volume <0..1>  âm lượng nhạc, mặc định 0.12
- *   --title "<tên>"        tên chương, lặp lại đúng bằng số chương. Bỏ thì lấy `title:`
- *                          trong frontmatter STORYBOARD, không có thì lấy tên thư mục.
- *   --out <tên file>       tên file ra trong thư mục tập, mặc định tap.mp4
+ *   --music <file>            nhạc nền cho cả tập và các file tách chương
+ *   --music-volume <0..1>     âm lượng nhạc, mặc định 0.18 (0.12 gần như không nghe được trên điện thoại)
+ *   --music-trim-tail <giây>  đoạn đuôi tự tắt của bản nhạc cắt bỏ trước khi lặp, mặc định 4
+ *   --no-split                không xuất file từng chương riêng
+ *   --title "<tên>"           tên chương, lặp lại đúng bằng số chương. Bỏ thì lấy `title:`
+ *                             trong frontmatter STORYBOARD, không có thì lấy tên thư mục.
+ *   --out <tên file>          tên file ra trong thư mục tập, mặc định tap.mp4
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { capture, run } from "./lib.js";
+import { spawn } from "node:child_process";
+import { capture, durationSec, run } from "./lib.js";
+import {
+  END_TAIL_SEC,
+  MUSIC_FADE_IN_SEC,
+  MUSIC_TRIM_TAIL_SEC,
+  MUSIC_XFADE_SEC,
+  SEAM_FADE_SEC,
+  SEAM_GAP_SEC,
+  buildMixGraph,
+  buildRenderArgs,
+  loopPlan,
+  parseLoudnorm,
+  segmentLengths,
+  splitFileName,
+  splitTitlesTxt,
+  type MixPlan,
+} from "./join-mix.js";
 
 export interface MediaInfo {
   width: number;
@@ -36,6 +62,8 @@ export interface MediaInfo {
   sampleRate: number;
   channels: number;
   duration: number;
+  /** Độ dài riêng của luồng tiếng, để tắt dần đúng chỗ tiếng hết. */
+  audioDuration: number;
 }
 
 export interface JoinArgs {
@@ -45,11 +73,12 @@ export interface JoinArgs {
   titles: string[];
   out: string;
   volume: number;
+  split: boolean;
+  trimTail: number;
 }
 
 const DEFAULT_OUT = "tap.mp4";
-const DEFAULT_MUSIC_VOLUME = 0.12;
-const DEFAULT_FADE_OUT_SEC = 4;
+const DEFAULT_MUSIC_VOLUME = 0.18;
 /** YouTube chỉ bật mốc chương khi có ít nhất 3 chương, mỗi chương từ 10 giây. */
 const YT_MIN_CHAPTERS = 3;
 const YT_MIN_CHAPTER_SEC = 10;
@@ -100,6 +129,7 @@ interface ProbeStream {
   pix_fmt?: string;
   sample_rate?: string;
   channels?: number;
+  duration?: string;
 }
 
 /** Rút các trường cần so từ JSON của ffprobe. Thiếu trường nào thì ném lỗi kèm tên chương. */
@@ -124,6 +154,7 @@ export function parseProbe(json: string, name: string): MediaInfo {
     sampleRate: Number(a.sample_rate),
     channels: Number(a.channels),
     duration,
+    audioDuration: Number.isFinite(Number(a.duration)) && Number(a.duration) > 0 ? Number(a.duration) : duration,
   };
 }
 
@@ -149,42 +180,7 @@ export function checkCompat(items: readonly { name: string; info: MediaInfo }[])
   );
 }
 
-/** File danh sách cho concat demuxer. Dấu nháy đơn trong đường dẫn phải escape. */
-export function buildConcatList(paths: readonly string[]): string {
-  return paths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n") + "\n";
-}
-
-/** Tham số ffmpeg để nối. Không nhạc thì chép nguyên mọi luồng. Có nhạc thì hình vẫn chép
- *  nguyên, chỉ tiếng được trộn và mã hoá lại. */
-export function buildJoinArgs(o: {
-  listPath: string;
-  out: string;
-  total: number;
-  music?: string;
-  volume?: number;
-  fadeOut?: number;
-}): string[] {
-  const head = ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", o.listPath];
-  if (!o.music) return [...head, "-c", "copy", "-movflags", "+faststart", o.out];
-  const fade = Math.min(o.fadeOut ?? DEFAULT_FADE_OUT_SEC, o.total);
-  const fadeStart = Math.max(0, o.total - fade);
-  const vol = o.volume ?? DEFAULT_MUSIC_VOLUME;
-  const round = (n: number) => Number(n.toFixed(3));
-  const filter =
-    `[1:a]volume=${vol},atrim=0:${round(o.total)},afade=t=out:st=${round(fadeStart)}:d=${round(fade)}[m];` +
-    `[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]`;
-  return [
-    ...head,
-    "-stream_loop", "-1", "-i", o.music,
-    "-filter_complex", filter,
-    "-map", "0:v", "-c:v", "copy",
-    "-map", "[a]", "-c:a", "aac", "-b:a", "160k",
-    "-t", String(round(o.total)),
-    "-movflags", "+faststart", o.out,
-  ];
-}
-
-const FLAGS_WITH_VALUE = new Set(["--music", "--music-volume", "--title", "--out"]);
+const FLAGS_WITH_VALUE = new Set(["--music", "--music-volume", "--music-trim-tail", "--title", "--out"]);
 
 /** Đọc tham số dòng lệnh. Sai thì ném lỗi tiếng Việt nêu đúng cờ sai. */
 export function parseJoinArgs(argv: readonly string[]): JoinArgs {
@@ -193,19 +189,26 @@ export function parseJoinArgs(argv: readonly string[]): JoinArgs {
   let music: string | undefined;
   let out = DEFAULT_OUT;
   let volume = DEFAULT_MUSIC_VOLUME;
+  let trimTail = MUSIC_TRIM_TAIL_SEC;
+  let split = true;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (!a.startsWith("--")) {
       positional.push(a);
       continue;
     }
+    if (a === "--no-split") {
+      split = false;
+      continue;
+    }
     if (!FLAGS_WITH_VALUE.has(a)) throw new Error(`cờ không biết: ${a}`);
     const value = argv[i + 1];
-    if (value === undefined || value.startsWith("--")) throw new Error(`cờ ${a} thiếu giá trị`);
+    if (value === undefined || /^--[a-z]/.test(value)) throw new Error(`cờ ${a} thiếu giá trị`);
     i++;
     if (a === "--music") music = value;
     else if (a === "--title") titles.push(value);
     else if (a === "--out") out = value;
+    else if (a === "--music-trim-tail") trimTail = Number(value);
     else volume = Number(value);
   }
   const [episode, ...chapters] = positional;
@@ -214,8 +217,9 @@ export function parseJoinArgs(argv: readonly string[]): JoinArgs {
     throw new Error(`có ${titles.length} cờ --title cho ${chapters.length} chương, phải bằng nhau hoặc bỏ hẳn`);
   }
   if (!Number.isFinite(volume) || volume <= 0 || volume > 1) throw new Error(`--music-volume phải trong khoảng 0 tới 1, nhận ${volume}`);
+  if (!Number.isFinite(trimTail) || trimTail < 0) throw new Error(`--music-trim-tail phải là số giây không âm, nhận ${trimTail}`);
   if (basename(out) !== out || !out.endsWith(".mp4")) throw new Error(`--out phải là tên file .mp4 trần, không có đường dẫn: ${out}`);
-  return { episode, chapters, ...(music ? { music } : {}), titles, out, volume };
+  return { episode, chapters, ...(music ? { music } : {}), titles, out, volume, split, trimTail };
 }
 
 /** Tên chương: `title:` trong frontmatter STORYBOARD, không có thì tên thư mục bỏ đuôi ngày giờ. */
@@ -260,6 +264,62 @@ export function resolveJoinPaths<T extends { episode: string; chapters: string[]
   };
 }
 
+/** Chạy ffmpeg và giữ stderr, vì loudnorm in số đo ra stderr. */
+function ffmpegStderr(args: readonly string[], cwd: string): Promise<string> {
+  return new Promise((res, rej) => {
+    const p = spawn("ffmpeg", args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
+    const chunks: Buffer[] = [];
+    p.stderr.on("data", (c: Buffer) => chunks.push(c));
+    p.on("close", (c) => {
+      const err = Buffer.concat(chunks).toString();
+      c === 0 ? res(err) : rej(new Error(`ffmpeg thoát mã ${c}:\n${err.slice(-2000)}`));
+    });
+    p.on("error", rej);
+  });
+}
+
+interface MusicSource {
+  path: string;
+  duration: number;
+  volume: number;
+  trimTail: number;
+}
+
+/** Dựng một file: lượt một đo độ to, lượt hai dựng với loudnorm tuyến tính. Trả về độ dài dự kiến. */
+async function renderMix(o: {
+  files: readonly string[];
+  infos: readonly MediaInfo[];
+  gap: number;
+  music?: MusicSource;
+  out: string;
+  cwd: string;
+}): Promise<number> {
+  const lens = segmentLengths(o.infos.map((i) => i.duration), o.gap, END_TAIL_SEC);
+  const total = Number(lens.reduce((x, y) => x + y, 0).toFixed(3));
+  const loop = o.music
+    ? loopPlan({ musicDur: o.music.duration, trimTail: o.music.trimTail, xfade: MUSIC_XFADE_SEC, need: total })
+    : undefined;
+  const plan: MixPlan = {
+    chapters: o.infos.map((i) => ({ duration: i.duration, audioDuration: i.audioDuration })),
+    gap: o.gap,
+    tail: END_TAIL_SEC,
+    seamFade: SEAM_FADE_SEC,
+    sampleRate: o.infos[0]!.sampleRate,
+    ...(o.music && loop ? { music: { volume: o.music.volume, ...loop, fadeIn: MUSIC_FADE_IN_SEC } } : {}),
+  };
+  const common = { files: o.files, music: o.music?.path, musicCopies: loop?.copies, total };
+  const measured = parseLoudnorm(
+    await ffmpegStderr(buildRenderArgs({ ...common, graph: buildMixGraph({ ...plan, audioOnly: true }), measure: true }), o.cwd),
+  );
+  await run(
+    "ffmpeg",
+    ["-v", "error", ...buildRenderArgs({ ...common, graph: buildMixGraph({ ...plan, measured }), out: o.out, sampleRate: plan.sampleRate })],
+    o.cwd,
+  );
+  console.log(`  độ to đo trước chuẩn hoá ${measured.input_i} LUFS, đỉnh ${measured.input_tp} dBTP`);
+  return total;
+}
+
 async function main(): Promise<void> {
   const args = resolveJoinPaths(parseJoinArgs(process.argv.slice(2)), process.env.INIT_CWD ?? process.cwd());
   const episode = args.episode;
@@ -272,7 +332,7 @@ async function main(): Promise<void> {
   const names = chapters.map((c) => basename(c));
   const infos = await Promise.all(files.map((f, i) => probe(f, names[i]!)));
   const errors = checkCompat(infos.map((info, i) => ({ name: names[i]!, info })));
-  if (errors.length) throw new Error(`các chương không cùng thông số, không nối nguyên luồng được:\n${errors.map((e) => `  · ${e}`).join("\n")}`);
+  if (errors.length) throw new Error(`các chương không cùng thông số, không nối được:\n${errors.map((e) => `  · ${e}`).join("\n")}`);
   const first = infos[0]!;
   console.log(`✓ ${infos.length} chương cùng thông số: ${first.width}×${first.height} ${first.fps} ${first.vcodec}, ${first.acodec} ${first.sampleRate} Hz ${first.channels} kênh`);
 
@@ -280,25 +340,34 @@ async function main(): Promise<void> {
     const withMusic = names.filter((_n, i) => chapterHasMusic(chapters[i]!));
     if (withMusic.length) console.log(`  ⚠ đã có nhạc riêng, nhạc tập sẽ chồng lên: ${withMusic.join(", ")}`);
   }
+  const music: MusicSource | undefined = args.music
+    ? { path: args.music, duration: await durationSec(args.music), volume: args.volume, trimTail: args.trimTail }
+    : undefined;
 
   mkdirSync(episode, { recursive: true });
   const durations = infos.map((i) => i.duration);
-  const total = durations.reduce((a, b) => a + b, 0);
-  const listPath = join(episode, "concat.txt");
-  writeFileSync(listPath, buildConcatList(files));
   const out = join(episode, args.out);
-  await run("ffmpeg", buildJoinArgs({ listPath, out, total, music: args.music, volume: args.volume }), episode);
+  const total = await renderMix({ files, infos, gap: SEAM_GAP_SEC, ...(music ? { music } : {}), out, cwd: episode });
 
   const titles = args.titles.length ? args.titles : chapters.map(chapterTitle);
-  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, durations));
+  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, segmentLengths(durations, SEAM_GAP_SEC, END_TAIL_SEC)));
 
   const outDur = (await probe(out, args.out)).duration;
   console.log(`✓ ${out}`);
-  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), tổng các chương ${total.toFixed(2)} giây`);
-  if (Math.abs(outDur - total) > 0.5) console.log(`  ⚠ lệch ${(outDur - total).toFixed(2)} giây so với tổng các chương`);
-  console.log(`  nhạc nền: ${args.music ? `${args.music} ở âm lượng ${args.volume}` : "không có"}`);
+  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
+  if (Math.abs(outDur - total) > 0.5) console.log(`  ⚠ lệch ${(outDur - total).toFixed(2)} giây so với dự kiến`);
+  console.log(`  nhạc nền: ${music ? `${music.path} ở âm lượng ${music.volume}, cắt ${music.trimTail} giây đuôi` : "không có"}`);
   console.log(`✓ ${join(episode, "chapters.txt")}`);
   for (const w of youtubeChapterWarnings(durations)) console.log(`  ⚠ ${w}`);
+
+  if (!args.split) return;
+  for (const [i, f] of files.entries()) {
+    const splitOut = join(episode, splitFileName(i, titles[i]!));
+    const len = await renderMix({ files: [f], infos: [infos[i]!], gap: 0, ...(music ? { music } : {}), out: splitOut, cwd: episode });
+    console.log(`✓ ${splitOut} (${len.toFixed(2)} giây)`);
+  }
+  writeFileSync(join(episode, "chuong.txt"), splitTitlesTxt(titles));
+  console.log(`✓ ${join(episode, "chuong.txt")}`);
 }
 
 // Chỉ chạy khi gọi thẳng file này, để join.test.ts import được các hàm thuần.

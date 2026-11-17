@@ -9,14 +9,15 @@
  *      thì DỪNG, nêu tên chương và trường lệch. Nối bừa hai luồng khác nhau thì
  *      `-c copy` ra file hỏng tiếng hoặc hình đứng giữa chừng.
  *   2. Dựng lại cả tập bằng một filter graph (mã hoá lại hình ở crf 15): lời đọc mỗi chương
- *      giữ nguyên tới mẫu cuối, nối thêm đuôi nhả 80 ms (không tắt dần đè lên chữ cuối), chèn 0,8 giây nghỉ giữa hai chương (giữ khung cuối, tiếng
- *      lặng), cuối tập thêm 2,5 giây đuôi giữ khung cuối. Bản cũ chép nguyên luồng nên mối
+ *      giữ nguyên tới hết, tắt dần 35 ms kết thúc ở mẫu có tiếng cuối cùng (đo trên PCM đã giải
+ *      mã) để không click, đệm 80 ms lặng, chèn 0,8 giây nghỉ giữa hai chương (giữ khung cuối,
+ *      tiếng lặng), cuối tập thêm 2,5 giây đuôi giữ khung cuối. Bản cũ chép nguyên luồng nên mối
  *      nối chỉ còn 0,1–0,2 giây và SFX bị cắt cứng ở mối nối.
  *   3. Tuỳ chọn trải MỘT bản nhạc nền liền dưới cả tập: cắt đoạn đuôi tự tắt của bản nhạc,
  *      lặp bằng crossfade 3 giây, vào 0,5 giây, tắt dần trong 2,5 giây đuôi. Chương dựng
  *      KHÔNG có nhạc riêng (đừng chạy video:music).
  *   4. Loudnorm hai lượt về −14 LUFS, đỉnh thật −2 dBTP (sau mã hoá AAC còn dưới −1,5).
- *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả đuôi nhả và quãng nghỉ chèn thêm.
+ *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả lặng đệm và quãng nghỉ chèn thêm.
  *   6. Mặc định tách thêm từng chương thành video riêng `chuong-NN-<slug>.mp4` (cùng nhạc,
  *      nhạc chạy lại từ đầu, cùng đuôi và cùng loudnorm), kèm `chuong.txt` liệt kê tên.
  *
@@ -40,10 +41,12 @@ import {
   MUSIC_FADE_IN_SEC,
   MUSIC_TRIM_TAIL_SEC,
   MUSIC_XFADE_SEC,
+  SEAM_FADE_SEC,
   SEAM_GAP_SEC,
   SEAM_RELEASE_SEC,
   buildMixGraph,
   buildRenderArgs,
+  createSoundEndScanner,
   loopPlan,
   parseLoudnorm,
   planSegmentLengths,
@@ -264,6 +267,27 @@ export function resolveJoinPaths<T extends { episode: string; chapters: string[]
   };
 }
 
+/** Giải mã luồng tiếng ra PCM float32 và đếm mẫu: độ dài thật tính bằng mẫu và khung có tiếng
+ *  cuối cùng. Cùng bộ giải mã với lượt dựng nên vị trí khớp từng mẫu với filter graph. */
+function scanSoundEnd(path: string, channels: number): Promise<{ frames: number; soundEnd: number }> {
+  return new Promise((res, rej) => {
+    const p = spawn("ffmpeg", ["-v", "error", "-i", path, "-map", "0:a:0", "-f", "f32le", "-c:a", "pcm_f32le", "-"], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const scanner = createSoundEndScanner(channels);
+    const errs: Buffer[] = [];
+    p.stdout.on("data", (c: Buffer) => scanner.push(c));
+    p.stderr.on("data", (c: Buffer) => errs.push(c));
+    p.on("close", (c) => {
+      const r = scanner.result();
+      if (c !== 0) return rej(new Error(`ffmpeg giải mã tiếng ${path} thoát mã ${c}:\n${Buffer.concat(errs).toString().slice(-2000)}`));
+      if (r.frames === 0) return rej(new Error(`${path}: giải mã ra 0 mẫu tiếng`));
+      res(r);
+    });
+    p.on("error", rej);
+  });
+}
+
 /** Chạy ffmpeg và giữ stderr, vì loudnorm in số đo ra stderr. */
 function ffmpegStderr(args: readonly string[], cwd: string): Promise<string> {
   return new Promise((res, rej) => {
@@ -285,16 +309,19 @@ interface MusicSource {
   trimTail: number;
 }
 
+type ChapterAudio = MixPlan["chapters"][number];
+
 /** Dựng một file: lượt một đo độ to, lượt hai dựng với loudnorm tuyến tính. Trả về độ dài dự kiến. */
 async function renderMix(o: {
   files: readonly string[];
   infos: readonly MediaInfo[];
+  chapters: readonly ChapterAudio[];
   gap: number;
   music?: MusicSource;
   out: string;
   cwd: string;
 }): Promise<number> {
-  const chapters = o.infos.map((i) => ({ duration: i.duration, audioDuration: i.audioDuration }));
+  const chapters = o.chapters;
   const lens = planSegmentLengths(chapters, o.gap, END_TAIL_SEC, SEAM_RELEASE_SEC);
   const total = Number(lens.reduce((x, y) => x + y, 0).toFixed(3));
   const loop = o.music
@@ -305,6 +332,7 @@ async function renderMix(o: {
     gap: o.gap,
     tail: END_TAIL_SEC,
     release: SEAM_RELEASE_SEC,
+    fade: SEAM_FADE_SEC,
     sampleRate: o.infos[0]!.sampleRate,
     ...(o.music && loop ? { music: { volume: o.music.volume, ...loop, fadeIn: MUSIC_FADE_IN_SEC } } : {}),
   };
@@ -345,17 +373,30 @@ async function main(): Promise<void> {
     ? { path: args.music, duration: await durationSec(args.music), volume: args.volume, trimTail: args.trimTail }
     : undefined;
 
+  // Độ dài tiếng và mốc tắt dần lấy từ PCM đã giải mã, không lấy từ ffprobe: file chương hay
+  // kết thúc bằng lặng số sau cú cắt cứng, và độ dài báo lệch vài chục mẫu so với bản giải mã.
+  const ends = await Promise.all(files.map((f, i) => scanSoundEnd(f, infos[i]!.channels)));
+  const audio: ChapterAudio[] = infos.map((info, i) => ({
+    duration: info.duration,
+    audioDuration: ends[i]!.frames / info.sampleRate,
+    soundEndSample: ends[i]!.soundEnd,
+  }));
+  ends.forEach((e, i) => {
+    const silentMs = ((e.frames - e.soundEnd) / infos[i]!.sampleRate) * 1000;
+    console.log(`  ${names[i]}: tiếng hết ở mẫu ${e.soundEnd}/${e.frames} (lặng số cuối file ${silentMs.toFixed(0)} ms)`);
+  });
+
   mkdirSync(episode, { recursive: true });
   const durations = infos.map((i) => i.duration);
   const out = join(episode, args.out);
-  const total = await renderMix({ files, infos, gap: SEAM_GAP_SEC, ...(music ? { music } : {}), out, cwd: episode });
+  const total = await renderMix({ files, infos, chapters: audio, gap: SEAM_GAP_SEC, ...(music ? { music } : {}), out, cwd: episode });
 
   const titles = args.titles.length ? args.titles : chapters.map(chapterTitle);
-  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, planSegmentLengths(infos, SEAM_GAP_SEC, END_TAIL_SEC, SEAM_RELEASE_SEC)));
+  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, planSegmentLengths(audio, SEAM_GAP_SEC, END_TAIL_SEC, SEAM_RELEASE_SEC)));
 
   const outDur = (await probe(out, args.out)).duration;
   console.log(`✓ ${out}`);
-  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_RELEASE_SEC} giây đuôi nhả + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
+  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_RELEASE_SEC} giây lặng đệm + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
   if (Math.abs(outDur - total) > 0.5) console.log(`  ⚠ lệch ${(outDur - total).toFixed(2)} giây so với dự kiến`);
   console.log(`  nhạc nền: ${music ? `${music.path} ở âm lượng ${music.volume}, cắt ${music.trimTail} giây đuôi` : "không có"}`);
   console.log(`✓ ${join(episode, "chapters.txt")}`);
@@ -364,7 +405,7 @@ async function main(): Promise<void> {
   if (!args.split) return;
   for (const [i, f] of files.entries()) {
     const splitOut = join(episode, splitFileName(i, titles[i]!));
-    const len = await renderMix({ files: [f], infos: [infos[i]!], gap: 0, ...(music ? { music } : {}), out: splitOut, cwd: episode });
+    const len = await renderMix({ files: [f], infos: [infos[i]!], chapters: [audio[i]!], gap: 0, ...(music ? { music } : {}), out: splitOut, cwd: episode });
     console.log(`✓ ${splitOut} (${len.toFixed(2)} giây)`);
   }
   writeFileSync(join(episode, "chuong.txt"), splitTitlesTxt(titles));

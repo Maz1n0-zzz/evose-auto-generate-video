@@ -2,11 +2,13 @@
  * Phần thuần của `video:join`: tính độ dài đoạn, kế hoạch lặp nhạc, dựng filter graph ffmpeg,
  * đọc số đo loudnorm, đặt tên file tách chương. Không chạy lệnh nào, để test được hết.
  *
- * Mỗi chương thành một đoạn: KHÔNG tắt dần đè lên lời đọc (bản cũ tắt 150 ms cuối luồng tiếng
- * làm cụt âm tiết cuối, vì bản đọc dừng khi chữ cuối còn ở −15 dBFS). Thay vào đó nối thêm một
- * đuôi nhả 80 ms SAU mẫu gốc cuối cùng: 80 ms cuối đảo ngược rồi tắt dần. Mẫu đầu đuôi nhả trùng
- * mẫu gốc cuối nên không có bậc biên độ, mọi mẫu gốc giữ nguyên mức. Rồi đệm lặng và giữ khung
- * cuối thêm một quãng nghỉ. Chương cuối đệm đuôi thay cho quãng nghỉ.
+ * Mỗi chương thành một đoạn: giữ nguyên tiếng tới hết, chỉ tắt dần 35 ms cuối của PHẦN CÓ TIẾNG
+ * (đủ xoá tiếng click khi bản đọc dừng giữa chữ ở −15 dBFS, gần như không chạm vào chữ), rồi đệm
+ * lặng 80 ms, đệm tiếp một quãng nghỉ và giữ khung cuối. Chương cuối đệm đuôi thay cho quãng nghỉ.
+ * Mốc tắt dần tính bằng MẪU trên PCM đã giải mã (`soundEndSample`): file chương hay kết thúc bằng
+ * 10–50 ms lặng số sau một cú cắt cứng, tắt dần ở cuối file thì chỉ làm mờ khoảng lặng đó.
+ * Bản trước nối đuôi nhả là 80 ms cuối đảo ngược: đoạn đảo ngược mở đầu bằng chính khoảng lặng số
+ * đó, nên mối nối thành một lỗ 30–40 ms rồi tiếng bật lại (đo tập 6, chương 3 và 4).
  * Nhạc nền: cắt đoạn đuôi tự tắt của bản nhạc, lặp các bản bằng crossfade, tắt dần trong đuôi.
  * Cuối cùng loudnorm hai lượt về −14 LUFS, đỉnh thật −2 dBTP: mã hoá AAC đẩy đỉnh thật lên
  * thêm vài phần mười dB (đo 18/11/2026: −1,5 trước mã hoá thành −1,3 sau), nên đặt −2 để bản
@@ -14,8 +16,12 @@
  */
 
 export const SEAM_GAP_SEC = 0.8;
-/** Đuôi nhả nối sau lời đọc mỗi chương, thay cho tắt dần đè lên lời. */
+/** Lặng đệm sau mẫu cuối của mỗi chương, trước quãng nghỉ. */
 export const SEAM_RELEASE_SEC = 0.08;
+/** Tắt dần kết thúc ở mẫu có tiếng cuối cùng, đủ xoá click mà không nuốt chữ. */
+export const SEAM_FADE_SEC = 0.035;
+/** Biên độ dưới mức này (≈ −80 dBFS) coi là lặng khi tìm mẫu có tiếng cuối cùng. */
+export const SILENCE_THRESHOLD = 1e-4;
 export const END_TAIL_SEC = 2.5;
 export const MUSIC_FADE_IN_SEC = 0.5;
 export const MUSIC_TRIM_TAIL_SEC = 4;
@@ -33,7 +39,7 @@ export function segmentLengths(durations: readonly number[], gap: number, tail: 
   return durations.map((d, i) => r3(d + (i === durations.length - 1 ? tail : gap)));
 }
 
-/** Độ dài đoạn của từng chương khi có đuôi nhả: phần nội dung là hình hoặc tiếng cộng đuôi nhả,
+/** Độ dài đoạn của từng chương: phần nội dung là hình hoặc tiếng cộng lặng đệm,
  *  lấy cái dài hơn, rồi cộng quãng nghỉ (chương cuối cộng đuôi). Mốc chapters.txt tính từ đây. */
 export function planSegmentLengths(
   chapters: readonly { duration: number; audioDuration: number }[],
@@ -42,6 +48,42 @@ export function planSegmentLengths(
   release: number,
 ): number[] {
   return segmentLengths(chapters.map((c) => r3(Math.max(c.duration, c.audioDuration + release))), gap, tail);
+}
+
+export interface SoundEnd {
+  /** Tổng số khung (mẫu mỗi kênh) đã giải mã. */
+  frames: number;
+  /** Chỉ số khung ngay sau khung có tiếng cuối cùng; 0 nếu cả luồng lặng. */
+  soundEnd: number;
+}
+
+/** Quét PCM float32 little-endian xen kênh (đầu ra `ffmpeg -f f32le`) theo từng khối, tìm khung
+ *  có tiếng cuối cùng. Khối được cắt ở bất cứ byte nào, phần dư giữ lại cho khối sau. */
+export function createSoundEndScanner(
+  channels: number,
+  threshold: number = SILENCE_THRESHOLD,
+): { push(chunk: Buffer): void; result(): SoundEnd } {
+  const frameBytes = 4 * channels;
+  let frames = 0;
+  let soundEnd = 0;
+  let rest: Buffer = Buffer.alloc(0);
+  return {
+    push(chunk) {
+      const buf = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+      const n = Math.floor(buf.length / frameBytes);
+      for (let f = 0; f < n; f++) {
+        for (let c = 0; c < channels; c++) {
+          if (Math.abs(buf.readFloatLE((f * channels + c) * 4)) > threshold) {
+            soundEnd = frames + f + 1;
+            break;
+          }
+        }
+      }
+      frames += n;
+      rest = Buffer.from(buf.subarray(n * frameBytes));
+    },
+    result: () => ({ frames, soundEnd }),
+  };
 }
 
 export interface LoopPlan {
@@ -70,12 +112,15 @@ export interface LoudnormMeasure {
 }
 
 export interface MixPlan {
-  /** `audioDuration` là độ dài luồng tiếng, có thể ngắn hơn `duration` của file. */
-  chapters: readonly { duration: number; audioDuration: number }[];
+  /** `audioDuration` là độ dài luồng tiếng, có thể ngắn hơn `duration` của file.
+   *  `soundEndSample` là khung ngay sau khung có tiếng cuối cùng, đếm trên PCM đã giải mã. */
+  chapters: readonly { duration: number; audioDuration: number; soundEndSample: number }[];
   gap: number;
   tail: number;
-  /** Độ dài đuôi nhả nối sau mẫu tiếng cuối mỗi chương. */
+  /** Độ dài lặng đệm sau mẫu tiếng cuối mỗi chương. */
   release: number;
+  /** Độ dài tắt dần kết thúc ở mẫu có tiếng cuối cùng. */
+  fade: number;
   sampleRate: number;
   music?: { volume: number; copies: number; segLen: number; xfade: number; fadeIn: number };
   /** Có số đo lượt một thì lượt hai chuẩn hoá tuyến tính; không có thì in số đo ra stderr. */
@@ -85,21 +130,20 @@ export interface MixPlan {
 }
 
 function chapterChains(p: MixPlan, lens: readonly number[]): string[] {
+  const fadeLen = Math.round(p.fade * p.sampleRate);
   return p.chapters.flatMap((c, i) => {
     const L = lens[i]!;
-    const R = p.release;
-    // Cắt về đúng độ dài báo của luồng tiếng: AAC giải mã ra thêm phần đệm lặng (đo 16 ms), để
-    // nguyên thì đuôi nhả bắt đầu bằng khoảng lặng đó và mối nối thành cắt cứng rồi bật lại.
-    const split = `[${i}:a]atrim=end=${r3(c.audioDuration)},asetpts=PTS-STARTPTS,asplit=2[s${i}][r${i}]`;
-    const tailChain =
-      `[r${i}]atrim=start=${r3(Math.max(0, c.audioDuration - R))},asetpts=PTS-STARTPTS,areverse,` +
-      `afade=t=out:d=${R}:curve=qsin[t${i}]`;
+    const segSamples = Math.round(L * p.sampleRate);
+    const fadeStart = Math.max(0, c.soundEndSample - fadeLen);
+    const nb = Math.max(1, c.soundEndSample - fadeStart);
+    // asetpts=N/SR/TB: mốc thời gian là đúng số mẫu đã giải mã, nên start_sample và end_sample
+    // trỏ đúng khung đã đo khi quét PCM. afade kiểu out làm lặng mọi mẫu sau khi tắt xong.
     const a =
-      `[s${i}][t${i}]concat=n=2:v=0:a=1,` +
-      `apad=whole_dur=${L},atrim=duration=${L},asetpts=PTS-STARTPTS[a${i}]`;
-    if (p.audioOnly) return [split, tailChain, a];
+      `[${i}:a]asetpts=N/SR/TB,afade=t=out:start_sample=${fadeStart}:nb_samples=${nb}:curve=qsin,` +
+      `apad=whole_len=${segSamples},atrim=end_sample=${segSamples},asetpts=PTS-STARTPTS[a${i}]`;
+    if (p.audioOnly) return [a];
     const v = `[${i}:v]tpad=stop_mode=clone:stop_duration=${r3(L - c.duration + 1)},trim=duration=${L},setpts=PTS-STARTPTS[v${i}]`;
-    return [v, split, tailChain, a];
+    return [v, a];
   });
 }
 

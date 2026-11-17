@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   buildMixGraph,
   buildRenderArgs,
+  createSoundEndScanner,
   loopPlan,
   parseLoudnorm,
   planSegmentLengths,
@@ -27,14 +28,14 @@ describe("segmentLengths", () => {
 });
 
 describe("planSegmentLengths", () => {
-  test("đoạn đuôi nhả tiếng kéo dài chương khi tiếng chạy tới sát cuối hình", () => {
-    // tiếng 10 giây, hình 10 giây: nội dung 10.08, cộng nghỉ 0.8
+  test("đoạn lặng đệm sau lời kéo dài chương khi tiếng chạy tới sát cuối hình", () => {
+    // tiếng 10 giây, hình 10 giây: nội dung 10 + 0.08 lặng đệm, cộng nghỉ 0.8
     expect(planSegmentLengths([{ duration: 10, audioDuration: 10 }], 0.8, 2.5, 0.08)).toEqual([12.58]);
     expect(
       planSegmentLengths([{ duration: 10, audioDuration: 10 }, { duration: 20, audioDuration: 19.9 }], 0.8, 2.5, 0.08),
     ).toEqual([10.88, 22.5]);
   });
-  test("tiếng ngắn hơn hình đủ chỗ cho đuôi nhả thì giữ nguyên độ dài hình", () => {
+  test("tiếng ngắn hơn hình đủ chỗ cho đoạn lặng đệm thì giữ nguyên độ dài hình", () => {
     expect(planSegmentLengths([{ duration: 10, audioDuration: 9 }], 0.8, 2.5, 0.08)).toEqual([12.5]);
   });
 });
@@ -61,36 +62,75 @@ describe("loopPlan", () => {
   });
 });
 
-const ch = (duration: number, audioDuration = duration) => ({ duration, audioDuration });
+const SR = 48000;
+const ch = (duration: number, audioDuration = duration, soundEndSample = Math.round(audioDuration * SR)) => ({
+  duration,
+  audioDuration,
+  soundEndSample,
+});
 const basePlan = (over: Partial<MixPlan> = {}): MixPlan => ({
-  chapters: [ch(10), ch(20, 19.9)],
+  chapters: [ch(10), ch(20, 19.9, 950_000)],
   gap: 0.8,
   tail: 2.5,
   release: 0.08,
-  sampleRate: 48000,
+  fade: 0.035,
+  sampleRate: SR,
   ...over,
 });
 
+const f32 = (vals: number[]): Buffer => {
+  const b = Buffer.alloc(vals.length * 4);
+  vals.forEach((v, i) => b.writeFloatLE(v, i * 4));
+  return b;
+};
+
+describe("createSoundEndScanner", () => {
+  test("mẫu có tiếng cuối cùng tính trên mọi kênh, đuôi lặng số không bị tính", () => {
+    const s = createSoundEndScanner(2, 1e-4);
+    // khung 0..3 (trái, phải): khung 2 chỉ kênh phải có tiếng, khung 3 lặng
+    s.push(f32([0.5, 0.5, 0, 0, 0, -0.2, 0, 0]));
+    expect(s.result()).toEqual({ frames: 4, soundEnd: 3 });
+  });
+  test("khối dữ liệu cắt ngang giữa một số float hay giữa một khung vẫn đếm đúng vị trí", () => {
+    const all = f32([0, 0, 0.3, 0.3, 0, 0, 0, 0.9, 0, 0]);
+    const s = createSoundEndScanner(2, 1e-4);
+    for (const cut of [[0, 3], [3, 9], [9, 14], [14, 40]]) s.push(all.subarray(cut[0], cut[1]));
+    expect(s.result()).toEqual({ frames: 5, soundEnd: 4 });
+  });
+  test("nhiễu dưới ngưỡng tính là lặng; cả file lặng thì soundEnd là 0", () => {
+    const s = createSoundEndScanner(1, 1e-4);
+    s.push(f32([5e-5, -5e-5, 0]));
+    expect(s.result()).toEqual({ frames: 3, soundEnd: 0 });
+  });
+});
+
 describe("buildMixGraph", () => {
-  test("KHÔNG tắt dần đè lên lời đọc: không afade nào đặt mốc bên trong luồng tiếng chương", () => {
+  test("không còn đuôi nhả đảo ngược: không areverse, không asplit, không concat hai mảnh tiếng", () => {
     const g = buildMixGraph(basePlan());
-    expect(g).not.toMatch(/\[\d+:a\]afade/);
-    expect(g).not.toContain("afade=t=out:st=");
+    expect(g).not.toContain("areverse");
+    expect(g).not.toContain("asplit");
+    expect(g).not.toMatch(/\[s\d+\]\[t\d+\]concat/);
   });
-  test("cuối chương nối thêm đuôi nhả: 80 ms cuối đảo ngược rồi tắt dần, nối SAU mẫu gốc cuối cùng", () => {
+  test("tắt dần 35 ms KẾT THÚC đúng ở mẫu có tiếng cuối cùng, vị trí tính bằng mẫu trên PCM đã giải mã", () => {
     const g = buildMixGraph(basePlan());
-    // cắt bỏ phần đệm của bộ mã hoá AAC (giải mã dài hơn độ dài báo 16 ms, toàn lặng) trước khi tách,
-    // không thì đuôi nhả bắt đầu bằng 16 ms lặng và mối nối thành cú cắt cứng cộng tiếng bật lại
-    expect(g).toContain("[0:a]atrim=end=10,asetpts=PTS-STARTPTS,asplit=2[s0][r0]");
-    expect(g).toContain("[r0]atrim=start=9.92,asetpts=PTS-STARTPTS,areverse,afade=t=out:d=0.08:curve=qsin[t0]");
-    expect(g).toContain("[1:a]atrim=end=19.9,asetpts=PTS-STARTPTS,asplit=2[s1][r1]");
-    expect(g).toContain("[r1]atrim=start=19.82,");
-    expect(g).toContain("[s0][t0]concat=n=2:v=0:a=1,");
+    // 35 ms ở 48 kHz = 1680 mẫu. Chương 1: tiếng tới mẫu 480000, tắt dần từ 478320.
+    expect(g).toContain("[0:a]asetpts=N/SR/TB,afade=t=out:start_sample=478320:nb_samples=1680:curve=qsin,");
+    // Chương 2: tiếng thật hết ở 950000 (sau đó là lặng số), tắt dần phải nằm trước mốc đó,
+    // không đặt ở cuối file, không thì nó chỉ làm mờ khoảng lặng và cú cắt cứng vẫn còn.
+    expect(g).toContain("[1:a]asetpts=N/SR/TB,afade=t=out:start_sample=948320:nb_samples=1680:curve=qsin,");
   });
-  test("tiếng và hình mỗi chương bị đệm rồi cắt đúng độ dài đoạn, tính cả đuôi nhả", () => {
+  test("tiếng ngắn hơn độ dài tắt dần thì mốc đầu kẹp về 0", () => {
+    const g = buildMixGraph(basePlan({ chapters: [ch(10, 10, 1000)] }));
+    expect(g).toContain("afade=t=out:start_sample=0:nb_samples=1000:curve=qsin");
+  });
+  test("tiếng đệm lặng rồi cắt đúng số mẫu của đoạn, hình đệm khung cuối rồi cắt cùng độ dài", () => {
     const g = buildMixGraph(basePlan());
-    expect(g).toContain("apad=whole_dur=10.88,atrim=duration=10.88");
-    expect(g).toContain("apad=whole_dur=22.5,atrim=duration=22.5");
+    // 10.88 giây = 522240 mẫu, 22.5 giây = 1080000 mẫu
+    expect(g).toContain("apad=whole_len=522240,atrim=end_sample=522240,asetpts=PTS-STARTPTS[a0]");
+    expect(g).toContain("apad=whole_len=1080000,atrim=end_sample=1080000,asetpts=PTS-STARTPTS[a1]");
+  });
+  test("hình mỗi chương bị đệm rồi cắt đúng độ dài đoạn, tính cả đoạn lặng sau lời", () => {
+    const g = buildMixGraph(basePlan());
     expect(g).toContain("[0:v]tpad=stop_mode=clone:stop_duration=1.88,trim=duration=10.88");
     expect(g).toContain("[1:v]tpad=stop_mode=clone:stop_duration=3.5,trim=duration=22.5");
     expect(g).toContain("[v0][a0][v1][a1]concat=n=2:v=1:a=1[vout][voice]");

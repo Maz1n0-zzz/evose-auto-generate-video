@@ -6,6 +6,13 @@
  *
  * DÙNG:
  *   node scripts/capture-screenshot.js --url "https://..." --out ./assets/shot.png [--mode auto|news|full|github] [--width 480]
+ *     [--selector "<css>" | --anchor "<#id>"] [--scheme light|dark]
+ *
+ * NEO (news/full): --selector "h2#how-tool-use-works" hoặc --anchor how-tool-use-works
+ *   → ảnh bắt đầu từ phần tử đó thay vì từ tiêu đề bài. Không thấy phần tử → thoát mã 1.
+ *
+ * SCHEME: mặc định light. Chrome ẩn ăn theo chế độ tối của macOS, nên trang docs
+ *   (docs/platform/code.claude.com) tự đổi sang nền đen. Ép light để ảnh khớp khung sáng.
  *
  * MODE:
  *   news   → smart-crop: ẩn nav/banner/ads → tìm article → clip 9:19.5 (một màn điện thoại).
@@ -20,7 +27,7 @@
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { computeClip, findChromePath, resolveMode, phoneHeight, FULL_MAX_H } from './capture-helpers.js';
+import { computeClip, findChromePath, resolveMode, phoneHeight, FULL_MAX_H, anchorSelector } from './capture-helpers.js';
 
 function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?process.argv[i+1]:def; }
 
@@ -29,6 +36,9 @@ function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?pr
   const out   = arg('out', './assets/screenshot.png');
   let   mode  = arg('mode', 'auto');
   const width = parseInt(arg('width', '480'), 10);
+  const anchorSel = anchorSelector({ selector: arg('selector'), anchor: arg('anchor') });
+  const scheme = arg('scheme', 'light');
+  if (!['light', 'dark'].includes(scheme)) { console.error('--scheme chỉ nhận light | dark'); process.exit(1); }
   if(!url){ console.error('Thiếu --url'); process.exit(1); }
   try { mode = resolveMode(mode, url); }
   catch(e){ console.error(e.message); process.exit(1); }
@@ -56,6 +66,7 @@ function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?pr
     const page = await browser.newPage();
     await page.setViewport({ width, height: 900, deviceScaleFactor: 2, isMobile: true });
     await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1');
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
     await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
 
     // chờ font + kích hoạt lazy-load ảnh bằng cách cuộn dần rồi về đầu
@@ -86,11 +97,20 @@ function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?pr
 
       // 1. Ẩn phần tử gây nhiễu: nav, header, banner, ads, subscribe
       await page.evaluate(() => {
-        ['header','nav',
+        // header/nav chứa tiêu đề bài (docs.claude.com bọc h1 trong <header> của article)
+        // thì giữ, nếu không ảnh mất luôn tiêu đề.
+        document.querySelectorAll('header, nav').forEach(el => {
+          if (el.querySelector('h1') || el.closest('article')) return;
+          el.style.setProperty('display','none','important');
+        });
+        ['footer',
          '[class*="subscribe"]','[class*="subscription"]',
          '[class*="newsletter"]','[class*="banner"]',
          '[class*="popup"]','[class*="sticky"]',
-         '[id*="ad"]','[class*="advert"]','[class*="advertisement"]',
+         // Không dùng [id*="ad"] trần: nó khớp cả id="header" của Mintlify (code.claude.com)
+         // và ẩn mất cả khối chứa tiêu đề, ảnh ra trang trắng.
+         '[id^="ad-"]','[id^="ads"]','[id*="-ad-"]','[id$="-ad"]','[id*="google_ads"]',
+         '[class*="advert"]','[class*="advertisement"]',
          '[class*="paywall"]'
         ].forEach(s => {
           try { document.querySelectorAll(s).forEach(el => el.style.setProperty('display','none','important')); }
@@ -102,6 +122,12 @@ function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?pr
           const pos = getComputedStyle(el).position;
           if (pos === 'fixed' || pos === 'sticky') el.style.setProperty('display','none','important');
         });
+        // Lưới chặn: tiêu đề bài và khối bài không bao giờ bị ẩn, kể cả khi một
+        // lớp cha của chúng tình cờ khớp bộ chọn ở trên.
+        const keep = [document.querySelector('h1'), document.querySelector('article, main')].filter(Boolean);
+        keep.forEach(el => { for (let e = el; e && e !== document.body; e = e.parentElement) {
+          if (e.style.getPropertyValue('display') === 'none') e.style.removeProperty('display');
+        }});
       });
 
       // 2. Xoá outline highlight + blur focus
@@ -168,7 +194,27 @@ function arg(name, def){ const i=process.argv.indexOf('--'+name); return i>-1?pr
         }
       }
       if (!articleBox) console.error('[smart-crop] không thấy khối bài, cắt theo tiêu đề');
-      opts.clip = computeClip({ titleY, box: articleBox, width, maxH: targetH });
+
+      // 6. Mốc neo: toạ độ tài liệu của phần tử, đo SAU khi đã ẩn header/banner.
+      let anchorY = null;
+      let docH = null;
+      if (anchorSel) {
+        const found = await page.evaluate((sel) => {
+          let el = null;
+          try { el = document.querySelector(sel); } catch (e) { return { err: 'bộ chọn không hợp lệ' }; }
+          if (!el) return { err: 'không thấy phần tử' };
+          el.scrollIntoView({ block: 'start' });
+          const r = el.getBoundingClientRect();
+          const y = r.top + window.scrollY;
+          window.scrollTo(0, 0);
+          return { y, docH: document.documentElement.scrollHeight };
+        }, anchorSel);
+        if (found.err) throw new Error(`--selector/--anchor "${anchorSel}": ${found.err}`);
+        anchorY = Math.max(0, found.y - 16);
+        docH = found.docH;
+        console.error(`[smart-crop] neo "${anchorSel}" y=${Math.round(anchorY)}`);
+      }
+      opts.clip = computeClip({ titleY, box: articleBox, width, maxH: targetH, anchorY, docH });
       console.error(`[smart-crop] clipFrom=${opts.clip.y} clipH=${opts.clip.height}`);
     }
     await page.screenshot(opts);

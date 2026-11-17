@@ -27,13 +27,32 @@ export function resolveMode(mode, url) {
 /**
  * Vùng cắt bắt đầu từ tiêu đề bài (hoặc đầu khối bài), cao tối đa `maxH`,
  * không vượt quá cuối khối bài.
- * @param {{ titleY: number|null, box: {y:number,height:number}|null, width: number, maxH: number }} p
+ * `anchorY` (toạ độ tài liệu của phần tử neo) thắng tiêu đề và khối bài.
+ * @param {{ titleY: number|null, box: {y:number,height:number}|null, width: number, maxH: number,
+ *           anchorY?: number|null, docH?: number|null }} p
  */
-export function computeClip({ titleY, box, width, maxH }) {
+export function computeClip({ titleY, box, width, maxH, anchorY = null, docH = null }) {
+  // Có mốc neo (--selector / --anchor): cắt từ đúng mốc đó, không vượt cuối trang.
+  if (anchorY !== null) {
+    const y = Math.max(0, Math.round(anchorY));
+    const room = docH !== null ? Math.round(docH) - y : maxH;
+    return { x: 0, y, width, height: room > 0 ? Math.min(maxH, room) : maxH };
+  }
   if (!box) return { x: 0, y: titleY ?? 120, width, height: maxH };
   const startY = (titleY !== null && titleY < box.y) ? titleY : Math.max(0, Math.round(box.y));
   const h = Math.min(maxH, Math.round(box.y + box.height) - startY);
   return { x: 0, y: startY, width, height: h > 0 ? h : maxH };
+}
+
+/**
+ * Bộ chọn CSS của mốc neo. `--anchor intro` hay `--anchor #intro` đều thành `#intro`.
+ * `--selector` thắng `--anchor` khi có cả hai.
+ * @returns {string|null}
+ */
+export function anchorSelector({ selector, anchor }) {
+  if (selector) return selector;
+  if (!anchor) return null;
+  return anchor.startsWith('#') ? anchor : '#' + anchor;
 }
 
 /**

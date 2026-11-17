@@ -8,15 +8,15 @@
  *   1. Đo từng chương bằng ffprobe. Lệch khổ, fps, codec, tần số lấy mẫu hay số kênh
  *      thì DỪNG, nêu tên chương và trường lệch. Nối bừa hai luồng khác nhau thì
  *      `-c copy` ra file hỏng tiếng hoặc hình đứng giữa chừng.
- *   2. Dựng lại cả tập bằng một filter graph (mã hoá lại hình ở crf 15): mỗi chương tắt
- *      tiếng dần 150 ms ở cuối, chèn 0,8 giây nghỉ giữa hai chương (giữ khung cuối, tiếng
+ *   2. Dựng lại cả tập bằng một filter graph (mã hoá lại hình ở crf 15): lời đọc mỗi chương
+ *      giữ nguyên tới mẫu cuối, nối thêm đuôi nhả 80 ms (không tắt dần đè lên chữ cuối), chèn 0,8 giây nghỉ giữa hai chương (giữ khung cuối, tiếng
  *      lặng), cuối tập thêm 2,5 giây đuôi giữ khung cuối. Bản cũ chép nguyên luồng nên mối
  *      nối chỉ còn 0,1–0,2 giây và SFX bị cắt cứng ở mối nối.
  *   3. Tuỳ chọn trải MỘT bản nhạc nền liền dưới cả tập: cắt đoạn đuôi tự tắt của bản nhạc,
  *      lặp bằng crossfade 3 giây, vào 0,5 giây, tắt dần trong 2,5 giây đuôi. Chương dựng
  *      KHÔNG có nhạc riêng (đừng chạy video:music).
- *   4. Loudnorm hai lượt về −14 LUFS, đỉnh thật −1,5 dBTP.
- *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả quãng nghỉ chèn thêm.
+ *   4. Loudnorm hai lượt về −14 LUFS, đỉnh thật −2 dBTP (sau mã hoá AAC còn dưới −1,5).
+ *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả đuôi nhả và quãng nghỉ chèn thêm.
  *   6. Mặc định tách thêm từng chương thành video riêng `chuong-NN-<slug>.mp4` (cùng nhạc,
  *      nhạc chạy lại từ đầu, cùng đuôi và cùng loudnorm), kèm `chuong.txt` liệt kê tên.
  *
@@ -40,13 +40,13 @@ import {
   MUSIC_FADE_IN_SEC,
   MUSIC_TRIM_TAIL_SEC,
   MUSIC_XFADE_SEC,
-  SEAM_FADE_SEC,
   SEAM_GAP_SEC,
+  SEAM_RELEASE_SEC,
   buildMixGraph,
   buildRenderArgs,
   loopPlan,
   parseLoudnorm,
-  segmentLengths,
+  planSegmentLengths,
   splitFileName,
   splitTitlesTxt,
   type MixPlan,
@@ -294,16 +294,17 @@ async function renderMix(o: {
   out: string;
   cwd: string;
 }): Promise<number> {
-  const lens = segmentLengths(o.infos.map((i) => i.duration), o.gap, END_TAIL_SEC);
+  const chapters = o.infos.map((i) => ({ duration: i.duration, audioDuration: i.audioDuration }));
+  const lens = planSegmentLengths(chapters, o.gap, END_TAIL_SEC, SEAM_RELEASE_SEC);
   const total = Number(lens.reduce((x, y) => x + y, 0).toFixed(3));
   const loop = o.music
     ? loopPlan({ musicDur: o.music.duration, trimTail: o.music.trimTail, xfade: MUSIC_XFADE_SEC, need: total })
     : undefined;
   const plan: MixPlan = {
-    chapters: o.infos.map((i) => ({ duration: i.duration, audioDuration: i.audioDuration })),
+    chapters,
     gap: o.gap,
     tail: END_TAIL_SEC,
-    seamFade: SEAM_FADE_SEC,
+    release: SEAM_RELEASE_SEC,
     sampleRate: o.infos[0]!.sampleRate,
     ...(o.music && loop ? { music: { volume: o.music.volume, ...loop, fadeIn: MUSIC_FADE_IN_SEC } } : {}),
   };
@@ -350,11 +351,11 @@ async function main(): Promise<void> {
   const total = await renderMix({ files, infos, gap: SEAM_GAP_SEC, ...(music ? { music } : {}), out, cwd: episode });
 
   const titles = args.titles.length ? args.titles : chapters.map(chapterTitle);
-  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, segmentLengths(durations, SEAM_GAP_SEC, END_TAIL_SEC)));
+  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, planSegmentLengths(infos, SEAM_GAP_SEC, END_TAIL_SEC, SEAM_RELEASE_SEC)));
 
   const outDur = (await probe(out, args.out)).duration;
   console.log(`✓ ${out}`);
-  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
+  console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_RELEASE_SEC} giây đuôi nhả + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
   if (Math.abs(outDur - total) > 0.5) console.log(`  ⚠ lệch ${(outDur - total).toFixed(2)} giây so với dự kiến`);
   console.log(`  nhạc nền: ${music ? `${music.path} ở âm lượng ${music.volume}, cắt ${music.trimTail} giây đuôi` : "không có"}`);
   console.log(`✓ ${join(episode, "chapters.txt")}`);

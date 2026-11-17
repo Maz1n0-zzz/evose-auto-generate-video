@@ -2,20 +2,26 @@
  * Phần thuần của `video:join`: tính độ dài đoạn, kế hoạch lặp nhạc, dựng filter graph ffmpeg,
  * đọc số đo loudnorm, đặt tên file tách chương. Không chạy lệnh nào, để test được hết.
  *
- * Mỗi chương thành một đoạn: tiếng tắt dần 150 ms ở cuối luồng tiếng (bỏ cú cắt cứng của SFX),
- * rồi đệm lặng và giữ khung cuối thêm một quãng nghỉ. Chương cuối đệm đuôi thay cho quãng nghỉ.
+ * Mỗi chương thành một đoạn: KHÔNG tắt dần đè lên lời đọc (bản cũ tắt 150 ms cuối luồng tiếng
+ * làm cụt âm tiết cuối, vì bản đọc dừng khi chữ cuối còn ở −15 dBFS). Thay vào đó nối thêm một
+ * đuôi nhả 80 ms SAU mẫu gốc cuối cùng: 80 ms cuối đảo ngược rồi tắt dần. Mẫu đầu đuôi nhả trùng
+ * mẫu gốc cuối nên không có bậc biên độ, mọi mẫu gốc giữ nguyên mức. Rồi đệm lặng và giữ khung
+ * cuối thêm một quãng nghỉ. Chương cuối đệm đuôi thay cho quãng nghỉ.
  * Nhạc nền: cắt đoạn đuôi tự tắt của bản nhạc, lặp các bản bằng crossfade, tắt dần trong đuôi.
- * Cuối cùng loudnorm hai lượt về −14 LUFS, đỉnh thật −1,5 dBTP.
+ * Cuối cùng loudnorm hai lượt về −14 LUFS, đỉnh thật −2 dBTP: mã hoá AAC đẩy đỉnh thật lên
+ * thêm vài phần mười dB (đo 18/11/2026: −1,5 trước mã hoá thành −1,3 sau), nên đặt −2 để bản
+ * xuất còn dưới −1,5.
  */
 
 export const SEAM_GAP_SEC = 0.8;
-export const SEAM_FADE_SEC = 0.15;
+/** Đuôi nhả nối sau lời đọc mỗi chương, thay cho tắt dần đè lên lời. */
+export const SEAM_RELEASE_SEC = 0.08;
 export const END_TAIL_SEC = 2.5;
 export const MUSIC_FADE_IN_SEC = 0.5;
 export const MUSIC_TRIM_TAIL_SEC = 4;
 export const MUSIC_XFADE_SEC = 3;
 export const TARGET_LUFS = -14;
-export const TARGET_TP = -1.5;
+export const TARGET_TP = -2;
 export const TARGET_LRA = 11;
 /** Cùng mức với build.ts: crf cao hơn làm bẩn vùng gần đen (đo 10/11/2026). */
 export const JOIN_CRF = 15;
@@ -25,6 +31,17 @@ const r3 = (n: number): number => Number(n.toFixed(3));
 /** Độ dài từng đoạn trong tập: chương + quãng nghỉ, chương cuối + đuôi. */
 export function segmentLengths(durations: readonly number[], gap: number, tail: number): number[] {
   return durations.map((d, i) => r3(d + (i === durations.length - 1 ? tail : gap)));
+}
+
+/** Độ dài đoạn của từng chương khi có đuôi nhả: phần nội dung là hình hoặc tiếng cộng đuôi nhả,
+ *  lấy cái dài hơn, rồi cộng quãng nghỉ (chương cuối cộng đuôi). Mốc chapters.txt tính từ đây. */
+export function planSegmentLengths(
+  chapters: readonly { duration: number; audioDuration: number }[],
+  gap: number,
+  tail: number,
+  release: number,
+): number[] {
+  return segmentLengths(chapters.map((c) => r3(Math.max(c.duration, c.audioDuration + release))), gap, tail);
 }
 
 export interface LoopPlan {
@@ -57,7 +74,8 @@ export interface MixPlan {
   chapters: readonly { duration: number; audioDuration: number }[];
   gap: number;
   tail: number;
-  seamFade: number;
+  /** Độ dài đuôi nhả nối sau mẫu tiếng cuối mỗi chương. */
+  release: number;
   sampleRate: number;
   music?: { volume: number; copies: number; segLen: number; xfade: number; fadeIn: number };
   /** Có số đo lượt một thì lượt hai chuẩn hoá tuyến tính; không có thì in số đo ra stderr. */
@@ -69,12 +87,19 @@ export interface MixPlan {
 function chapterChains(p: MixPlan, lens: readonly number[]): string[] {
   return p.chapters.flatMap((c, i) => {
     const L = lens[i]!;
+    const R = p.release;
+    // Cắt về đúng độ dài báo của luồng tiếng: AAC giải mã ra thêm phần đệm lặng (đo 16 ms), để
+    // nguyên thì đuôi nhả bắt đầu bằng khoảng lặng đó và mối nối thành cắt cứng rồi bật lại.
+    const split = `[${i}:a]atrim=end=${r3(c.audioDuration)},asetpts=PTS-STARTPTS,asplit=2[s${i}][r${i}]`;
+    const tailChain =
+      `[r${i}]atrim=start=${r3(Math.max(0, c.audioDuration - R))},asetpts=PTS-STARTPTS,areverse,` +
+      `afade=t=out:d=${R}:curve=qsin[t${i}]`;
     const a =
-      `[${i}:a]afade=t=out:st=${r3(Math.max(0, c.audioDuration - p.seamFade))}:d=${p.seamFade},` +
+      `[s${i}][t${i}]concat=n=2:v=0:a=1,` +
       `apad=whole_dur=${L},atrim=duration=${L},asetpts=PTS-STARTPTS[a${i}]`;
-    if (p.audioOnly) return [a];
+    if (p.audioOnly) return [split, tailChain, a];
     const v = `[${i}:v]tpad=stop_mode=clone:stop_duration=${r3(L - c.duration + 1)},trim=duration=${L},setpts=PTS-STARTPTS[v${i}]`;
-    return [v, a];
+    return [v, split, tailChain, a];
   });
 }
 
@@ -116,7 +141,7 @@ function loudnormChain(p: MixPlan, src: string): string {
 
 /** Filter graph đầy đủ. Đầu vào: chương 0..N-1, rồi các bản nhạc. Đầu ra: [vout] (trừ lượt đo) và [aout]. */
 export function buildMixGraph(p: MixPlan): string {
-  const lens = segmentLengths(p.chapters.map((c) => c.duration), p.gap, p.tail);
+  const lens = planSegmentLengths(p.chapters, p.gap, p.tail, p.release);
   const total = r3(lens.reduce((a, b) => a + b, 0));
   const parts = [...chapterChains(p, lens), concatChain(p)];
   if (p.music) parts.push(...musicChains(p, total));

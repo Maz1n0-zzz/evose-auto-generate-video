@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { segmentLengths } from "./join-mix.js";
+import { planSegmentLengths, segmentLengths } from "./join-mix.js";
 import {
   chapterOffsets,
   chapterTitle,
@@ -68,6 +68,13 @@ describe("chaptersTxt", () => {
   });
   test("mốc chương tính cả quãng nghỉ 0,8 giây chèn giữa các chương", () => {
     expect(chaptersTxt(["A", "B", "C"], segmentLengths([59.5, 60, 30], 0.8, 2.5))).toBe("00:00 A\n01:00 B\n02:01 C\n");
+  });
+  test("mốc chương tính cả đuôi nhả tiếng nối sau lời đọc", () => {
+    const ch = [{ duration: 59.95, audioDuration: 59.95 }, { duration: 60, audioDuration: 60 }, { duration: 30, audioDuration: 30 }];
+    // 59.95 + 0.08 + 0.8 = 60.83; + 60.08 + 0.8 = 121.71
+    expect(chaptersTxt(["A", "B", "C"], planSegmentLengths(ch, 0.8, 2.5, 0.08))).toBe("00:00 A\n01:00 B\n02:01 C\n");
+    const off = chapterOffsets(planSegmentLengths(ch, 0.8, 2.5, 0.08));
+    [0, 60.83, 121.71].forEach((v, i) => expect(off[i]).toBeCloseTo(v, 6));
   });
   test("tập vượt một giờ thì mọi mốc từ một giờ trở đi ghi h:mm:ss", () => {
     expect(chaptersTxt(["A", "B"], [3600, 10])).toBe("00:00 A\n1:00:00 B\n");

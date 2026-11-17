@@ -4,6 +4,7 @@ import {
   buildRenderArgs,
   loopPlan,
   parseLoudnorm,
+  planSegmentLengths,
   segmentLengths,
   slugify,
   splitFileName,
@@ -22,6 +23,19 @@ describe("segmentLengths", () => {
     const d = [1, 2];
     segmentLengths(d, 1, 1);
     expect(d).toEqual([1, 2]);
+  });
+});
+
+describe("planSegmentLengths", () => {
+  test("đoạn đuôi nhả tiếng kéo dài chương khi tiếng chạy tới sát cuối hình", () => {
+    // tiếng 10 giây, hình 10 giây: nội dung 10.08, cộng nghỉ 0.8
+    expect(planSegmentLengths([{ duration: 10, audioDuration: 10 }], 0.8, 2.5, 0.08)).toEqual([12.58]);
+    expect(
+      planSegmentLengths([{ duration: 10, audioDuration: 10 }, { duration: 20, audioDuration: 19.9 }], 0.8, 2.5, 0.08),
+    ).toEqual([10.88, 22.5]);
+  });
+  test("tiếng ngắn hơn hình đủ chỗ cho đuôi nhả thì giữ nguyên độ dài hình", () => {
+    expect(planSegmentLengths([{ duration: 10, audioDuration: 9 }], 0.8, 2.5, 0.08)).toEqual([12.5]);
   });
 });
 
@@ -52,22 +66,32 @@ const basePlan = (over: Partial<MixPlan> = {}): MixPlan => ({
   chapters: [ch(10), ch(20, 19.9)],
   gap: 0.8,
   tail: 2.5,
-  seamFade: 0.15,
+  release: 0.08,
   sampleRate: 48000,
   ...over,
 });
 
 describe("buildMixGraph", () => {
-  test("mỗi chương tắt dần 150 ms tính từ cuối luồng TIẾNG, không phải cuối file", () => {
+  test("KHÔNG tắt dần đè lên lời đọc: không afade nào đặt mốc bên trong luồng tiếng chương", () => {
     const g = buildMixGraph(basePlan());
-    expect(g).toContain("[0:a]afade=t=out:st=9.85:d=0.15");
-    expect(g).toContain("[1:a]afade=t=out:st=19.75:d=0.15");
+    expect(g).not.toMatch(/\[\d+:a\]afade/);
+    expect(g).not.toContain("afade=t=out:st=");
   });
-  test("tiếng và hình mỗi chương bị đệm rồi cắt đúng độ dài đoạn, cuối cùng nối lại", () => {
+  test("cuối chương nối thêm đuôi nhả: 80 ms cuối đảo ngược rồi tắt dần, nối SAU mẫu gốc cuối cùng", () => {
     const g = buildMixGraph(basePlan());
-    expect(g).toContain("apad=whole_dur=10.8,atrim=duration=10.8");
+    // cắt bỏ phần đệm của bộ mã hoá AAC (giải mã dài hơn độ dài báo 16 ms, toàn lặng) trước khi tách,
+    // không thì đuôi nhả bắt đầu bằng 16 ms lặng và mối nối thành cú cắt cứng cộng tiếng bật lại
+    expect(g).toContain("[0:a]atrim=end=10,asetpts=PTS-STARTPTS,asplit=2[s0][r0]");
+    expect(g).toContain("[r0]atrim=start=9.92,asetpts=PTS-STARTPTS,areverse,afade=t=out:d=0.08:curve=qsin[t0]");
+    expect(g).toContain("[1:a]atrim=end=19.9,asetpts=PTS-STARTPTS,asplit=2[s1][r1]");
+    expect(g).toContain("[r1]atrim=start=19.82,");
+    expect(g).toContain("[s0][t0]concat=n=2:v=0:a=1,");
+  });
+  test("tiếng và hình mỗi chương bị đệm rồi cắt đúng độ dài đoạn, tính cả đuôi nhả", () => {
+    const g = buildMixGraph(basePlan());
+    expect(g).toContain("apad=whole_dur=10.88,atrim=duration=10.88");
     expect(g).toContain("apad=whole_dur=22.5,atrim=duration=22.5");
-    expect(g).toContain("[0:v]tpad=stop_mode=clone:stop_duration=1.8,trim=duration=10.8");
+    expect(g).toContain("[0:v]tpad=stop_mode=clone:stop_duration=1.88,trim=duration=10.88");
     expect(g).toContain("[1:v]tpad=stop_mode=clone:stop_duration=3.5,trim=duration=22.5");
     expect(g).toContain("[v0][a0][v1][a1]concat=n=2:v=1:a=1[vout][voice]");
   });
@@ -79,7 +103,7 @@ describe("buildMixGraph", () => {
   test("không nhạc: tiếng chương đi thẳng vào loudnorm", () => {
     const g = buildMixGraph(basePlan());
     expect(g).not.toContain("amix");
-    expect(g).toMatch(/\[voice\]loudnorm=I=-14:TP=-1\.5:LRA=11:print_format=json/);
+    expect(g).toMatch(/\[voice\]loudnorm=I=-14:TP=-2:LRA=11:print_format=json/);
   });
   test("có nhạc: các bản lặp cắt đuôi rồi crossfade nối tiếp nhau", () => {
     const g = buildMixGraph(
@@ -92,9 +116,9 @@ describe("buildMixGraph", () => {
   });
   test("nhạc nhỏ dưới giọng, vào 0,5 giây, tắt dần đúng bằng đuôi cuối tập", () => {
     const g = buildMixGraph(basePlan({ music: { volume: 0.18, copies: 1, segLen: 296, xfade: 3, fadeIn: 0.5 } }));
-    // tổng = 10.8 + 22.5 = 33.3, đuôi 2.5 bắt đầu ở 30.8
+    // tổng = 10.88 + 22.5 = 33.38, đuôi 2.5 bắt đầu ở 30.88
     expect(g).toContain("[2:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=duration=296,asetpts=PTS-STARTPTS[bed]");
-    expect(g).toContain("[bed]volume=0.18,atrim=duration=33.3,afade=t=in:d=0.5,afade=t=out:st=30.8:d=2.5[mus]");
+    expect(g).toContain("[bed]volume=0.18,atrim=duration=33.38,afade=t=in:d=0.5,afade=t=out:st=30.88:d=2.5[mus]");
     expect(g).toContain("[voice][mus]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]");
     expect(g).toMatch(/\[mix\]loudnorm=/);
   });
@@ -103,7 +127,7 @@ describe("buildMixGraph", () => {
       basePlan({ measured: { input_i: "-16.2", input_tp: "-3.1", input_lra: "5.0", input_thresh: "-26.4", target_offset: "0.1" } }),
     );
     expect(g).toContain(
-      "loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=-16.2:measured_TP=-3.1:measured_LRA=5.0:measured_thresh=-26.4:offset=0.1:linear=true,aresample=48000[aout]",
+      "loudnorm=I=-14:TP=-2:LRA=11:measured_I=-16.2:measured_TP=-3.1:measured_LRA=5.0:measured_thresh=-26.4:offset=0.1:linear=true,aresample=48000[aout]",
     );
   });
 });

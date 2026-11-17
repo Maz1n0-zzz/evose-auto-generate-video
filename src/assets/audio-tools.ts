@@ -479,7 +479,7 @@ export async function removeSpans(
     const fadeOut = len !== undefined ? `,afade=t=out:st=${Math.max(0, len - F).toFixed(4)}:d=${F}` : "";
     return `[0:a]${trim},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=${F}${fadeOut}[k${i}]`;
   });
-  const graph = `${parts.join(";")};${keep.map((_, i) => `[k${i}]`).join("")}concat=n=${keep.length}:v=0:a=1[out]`;
+  const graph = `${parts.join(";")};${keep.map((_, i) => `[k${i}]`).join("")}concat=n=${keep.length}:v=0:a=1,asetnsamples=n=1152:p=0[out]`;
   await run("ffmpeg", [
     "-y", "-loglevel", "error", "-i", inPath,
     "-filter_complex", graph, "-map", "[out]",

@@ -51,7 +51,7 @@ Mỗi tập thêm đúng một năng lực. Toàn bộ chạy ở chế độ gi
 | `vhs` không cài được | Quay terminal bằng asciinema cộng agg, đổi GIF sang mp4 bằng ffmpeg. Quay trình duyệt bằng Playwright chạy ẩn |
 | Playwright ra 25 hình/giây WebM | Đổi sang 30 hình/giây h264 |
 | Claude Code tự tạo `__pycache__` | Thêm `.gitignore` trước khi quay |
-| Cursor không chạy bằng dòng lệnh | Quay QuickTime 1920x1080, chữ cỡ 18 trở lên, làm cảnh phụ khoảng 1 phút mỗi tập |
+| Mọi bước làm tay dùng Claude Code, Mazino không tự quay | Quay terminal bằng asciinema, chữ cỡ 18 trở lên. Cảnh phụ khoảng 1 phút mỗi tập là bước duyệt phần khác biệt |
 | Tự động hoá trình duyệt | Chạy chìm, không đưa cửa sổ lên trước |
 
 ### 0.6 Điểm lệch kiến thức phải dạy trung thực
@@ -82,7 +82,7 @@ Không câu lời đọc nào được gọi `tra_cuu.py` là "tìm theo nghĩa"
 | Vì sao cần | Chỉ cần nếu muốn tự chạy code. Xem không cần cài vẫn hiểu | Clip Coverr "typing on laptop" |
 | Python 3 | Kiểm bằng `python3 --version` | asciinema terminal sạch |
 | Claude Code | Cài, đăng nhập, mở trong thư mục dự án | asciinema |
-| Cursor | Tải, mở thư mục, Cmd+L, chọn Agent | QuickTime |
+| Lượt chạy đầu | Chạy `claude` trong thư mục dự án, gõ `/help`, hỏi một câu tiếng Việt | asciinema |
 | Thư mục dự án | Tạo `tiem-tra-may-chieu`, thêm `.gitignore` có `__pycache__/` và `.env*` | asciinema |
 | Một luật an toàn | Không dán khoá API vào khung chat. Khoá để trong biến môi trường | Hiệu ứng chữ, không quay file `.env` thật |
 
@@ -117,7 +117,7 @@ Năng lực thêm vào trợ lý: dữ liệu tiệm và công cụ đếm token
 
 - **Kết quả mong đợi:** bốn file `data/san-pham.json`, `data/chinh-sach.md`, `data/cau-hoi-mau.md`, `dem_token.py`. Máy chạy khoảng 54 giây.
 - **Cách kiểm:** mở JSON đếm đủ 10 món. Chạy `python3 dem_token.py data/chinh-sach.md`.
-- **Minh hoạ:** asciinema Claude Code gõ lệnh (1 phút). Trình soạn thảo cuộn `san-pham.json` và `chinh-sach.md` (40 giây). Cursor Agent dán cùng lệnh (1 phút).
+- **Minh hoạ:** asciinema Claude Code gõ lệnh (1 phút). Terminal in `san-pham.json` và `chinh-sach.md` bằng `bat` (40 giây). Claude Code duyệt phần khác biệt của cùng lệnh (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
@@ -170,14 +170,14 @@ Năng lực thêm: lời nhắc hệ thống có luật, hai ví dụ mẫu, câ
 
 - **Kết quả mong đợi:** bốn file mới. Câu 11 và câu 12 bị từ chối, `loai` là `tu_choi`.
 - **Cách kiểm:** chạy `python3 tro_ly.py "<câu hỏi>"`. Đưa vào bộ kiểm một JSON thiếu trường, máy báo thiếu `can_nguoi_that`. Đưa chuỗi "Dạ đây ạ: {...}", máy báo không phải JSON hợp lệ.
-- **Minh hoạ:** asciinema Claude Code gõ lệnh (1 phút 15 giây). Đọc `he-thong.md` (45 giây). Cursor Agent cùng lệnh (1 phút).
+- **Minh hoạ:** asciinema Claude Code gõ lệnh (1 phút 15 giây). Đọc `he-thong.md` (45 giây). Claude Code duyệt phần khác biệt của cùng lệnh (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
 - **Mục tiêu:** phân biệt đúng khuôn với đúng nội dung.
 - **Lỗi thật để chiếu:** hỏi "Matcha Cầu Đất còn hàng không" thì nhận đúng câu đã trả cho "Trà sữa Mây Chiều giá bao nhiêu". Mở `llm.py` thấy câu trả lời bị viết cứng sẵn. JSON vẫn hợp lệ, bộ kiểm vẫn xanh.
 - **Bài học:** dấu xanh của bộ kiểm chỉ nói đúng khuôn. Phải đọc câu trả lời. Hai lỗi phổ biến khác: bảo "trả JSON" mà không đưa khuôn, và sửa lời nhắc mà không chạy lại bộ câu mẫu.
-- **Minh hoạ:** terminal hỏi giá rồi hỏi matcha, hai câu trả lời giống nhau (1 phút 10 giây). Trình soạn thảo tô dòng viết cứng trong `llm.py`.
+- **Minh hoạ:** terminal hỏi giá rồi hỏi matcha, hai câu trả lời giống nhau (1 phút 10 giây). Terminal in `llm.py` bằng `bat --highlight-line`, tô dòng viết cứng.
 - **Nguồn kiểm:** PDF 1.7, R 11/03.
 
 ### Chương 5. Mở nắp xem bên trong
@@ -185,7 +185,7 @@ Năng lực thêm: lời nhắc hệ thống có luật, hai ví dụ mẫu, câ
 - **Mục tiêu:** dev viết được bộ kiểm schema và vòng thử lại có giới hạn.
 - **Nội dung:** `kiem_json.py` của tiệm kiểm thiếu trường, thừa trường, sai giá trị `loai`. Ý tưởng giải mã có ràng buộc: chỉ cho phép token hợp lệ với khuôn. Vòng thử lại phải có trần số lần.
 - **Code chiếu:** `kiem_json.py` của dự án tiệm. `phases/11-llm-engineering/03-structured-outputs/code/main.py`, hàm `validate_schema`, `next_valid_tokens`, `demonstrate_constrained_decoding`, `extract_with_retry`.
-- **Minh hoạ:** trình soạn thảo cuộn hai file. Terminal chạy bộ kiểm với ba JSON hỏng.
+- **Minh hoạ:** terminal in hai file bằng `bat`. Terminal chạy bộ kiểm với ba JSON hỏng.
 
 ### Chương 6. Tóm tắt và bài tập
 
@@ -229,7 +229,7 @@ Năng lực thêm: chia tài liệu thành đoạn, tìm 3 đoạn liên quan nh
 
 - **Kết quả lượt 2:** đúng 5 trên 5. Câu thời tiết ra `ngoai_pham_vi`.
 - **Cách kiểm:** bài kiểm in đoạn đứng đầu kèm điểm. Các bạn tự đọc đoạn đó có đúng mục không.
-- **Minh hoạ:** asciinema lượt 1 báo hai câu sai (1 phút 15 giây). Bài kiểm trước và sau sửa (50 giây). Cursor gõ `@kiem_tra_cuu.py` rồi dán lệnh lượt 2 (1 phút).
+- **Minh hoạ:** asciinema lượt 1 báo hai câu sai (1 phút 15 giây). Bài kiểm trước và sau sửa (50 giây). Claude Code gõ `@kiem_tra_cuu.py` rồi dán lệnh lượt 2 (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
@@ -245,7 +245,7 @@ Năng lực thêm: chia tài liệu thành đoạn, tìm 3 đoạn liên quan nh
 - **Mục tiêu:** dev hiểu vector, cosine, và vì sao TF-IDF khác embedding.
 - **Nội dung:** `tra_cuu.py` đếm từ, nhân trọng số IDF, rồi đo góc giữa hai vector bằng cosine. Đây vẫn là vector và cosine, nhưng mỗi chiều là một chữ. Embedding thì mỗi chiều là một nét nghĩa do mô hình học ra. So cùng câu "phí ship" trên hai cách.
 - **Code chiếu:** `tra_cuu.py` của tiệm, hàm `_bang_idf`, `_cosine`, `tim`. `phases/11-llm-engineering/04-embeddings/code/embeddings.py`, hàm `chunk_text`, `cosine_similarity`, lớp `VectorIndex`. `phases/11-llm-engineering/06-rag/code/main.py`, lớp `RAGPipeline`, gọi rõ đây là bản đồ chơi dùng TF-IDF.
-- **Minh hoạ:** trình soạn thảo cuộn code. Terminal chạy so sánh hai cách (chờ chốt nguồn embedding).
+- **Minh hoạ:** terminal in code bằng `bat`. Terminal chạy so sánh hai cách (chờ chốt nguồn embedding).
 
 ### Chương 6. Tóm tắt và bài tập
 
@@ -282,7 +282,7 @@ Năng lực thêm: hai công cụ `tra_don_hang` và `tinh_tien`. AI chỉ viế
 
 - **Kết quả mong đợi:** đúng mã đơn và số cuối thì ra "đang giao". Sai số cuối thì "Không tìm thấy đơn khớp". "2 ly TM01 với 1 TM10 giao tận nhà" ra 107.000 đồng. Gọi `xoa_don` bị từ chối. Đặt TM03 thì báo hết hàng.
 - **Cách kiểm:** cộng tay 2 nhân 35.000, cộng 22.000, cộng phí giao 15.000. Ra 107.000 thì khớp.
-- **Minh hoạ:** asciinema lệnh (1 phút 30 giây). Ba câu thử, dừng ở từng dòng BƯỚC (1 phút 30 giây). Cursor Agent cùng lệnh (1 phút).
+- **Minh hoạ:** asciinema lệnh (1 phút 30 giây). Ba câu thử, dừng ở từng dòng BƯỚC (1 phút 30 giây). Claude Code duyệt phần khác biệt của cùng lệnh (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
@@ -296,10 +296,10 @@ Năng lực thêm: hai công cụ `tra_don_hang` và `tinh_tien`. AI chỉ viế
 ### Chương 5. Mở nắp xem bên trong
 
 - **Mục tiêu:** dev thiết kế được schema công cụ và lớp kiểm đối số.
-- **Nội dung:** khuôn `name`, `description`, `input_schema` trong `cong_cu.py`. `chay_cong_cu` luôn trả `{"ok": ...}`, không văng lỗi ra ngoài. Một đoạn nhắc MCP là chuẩn nối công cụ mà Claude Code và Cursor đều dùng. Không dạy dựng server.
+- **Nội dung:** khuôn `name`, `description`, `input_schema` trong `cong_cu.py`. `chay_cong_cu` luôn trả `{"ok": ...}`, không văng lỗi ra ngoài. Một đoạn nhắc MCP là chuẩn nối công cụ mà Claude Code dùng. Không dạy dựng server.
 - **Lỗi thứ hai cho dev:** AI tự điền tên model `claude-sonnet-5-5` từ trí nhớ trong `llm.py`, chưa gọi thử nên chưa biết đúng sai. Bài học: tra tài liệu chính chủ trước khi tin tên model, tên tham số, phiên bản thư viện.
 - **Code chiếu:** `cong_cu.py` phần schema (45 giây). `phases/11-llm-engineering/09-function-calling/code/function_calling.py`, hàm `register_tool`, `execute_tool_call`, `validate_tool_arguments`. `phases/13-tools-and-protocols/05-tool-schema-design/code/main.py`. Nếu lọt khung công cụ `run_code` hoặc `read_file` thì nói ngay đây là công cụ nguy hiểm cần sandbox (PDF 6.3).
-- **Minh hoạ:** trình soạn thảo cuộn code. Playwright quay trang tài liệu model chính chủ.
+- **Minh hoạ:** terminal in code bằng `bat`. Playwright quay trang tài liệu model chính chủ.
 
 ### Chương 6. Tóm tắt và bài tập
 
@@ -338,7 +338,7 @@ Năng lực thêm: vòng lặp agent có trần 5 vòng và hàng chờ người
 - **Kết quả mong đợi:** vòng 1 tra đơn, vòng 2 tính tiền, vòng 3 ghi yêu cầu vào `hang-cho-duyet.json`, rồi trả lời khách là đang chờ nhân viên xác nhận.
 - **Cách kiểm:** đếm số vòng in ra. Mở `hang-cho-duyet.json` thấy một dòng. Đơn gốc trong `don-hang.json` không đổi.
 - **Ghi chú sản xuất:** chạy thử và đo trước. Nếu số cuối 8890 không khớp đơn MC-1003 trong dữ liệu thì đổi theo dữ liệu thật.
-- **Minh hoạ:** asciinema lệnh (1 phút 30 giây). Tình huống thêm món, dòng chờ duyệt (1 phút). Cursor Agent cùng lệnh (1 phút).
+- **Minh hoạ:** asciinema lệnh (1 phút 30 giây). Tình huống thêm món, dòng chờ duyệt (1 phút). Claude Code duyệt phần khác biệt của cùng lệnh (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
@@ -354,7 +354,7 @@ Năng lực thêm: vòng lặp agent có trần 5 vòng và hàng chờ người
 - **Nội dung:** `AgentLoop` với `max_turns: int = 12`, vòng `for step in range(self.max_turns)`, hết lượt thì trả "budget exhausted". `pretty_trace` in lịch sử từng bước. Nói rõ code mẫu chỉ có lớp trần lượt, còn thiếu ngân sách thời gian và điều kiện dừng theo tín hiệu.
 - **Code chiếu:** `phases/14-agent-engineering/01-the-agent-loop/code/main.py`, lớp `ToolRegistry`, `ToyLLM`, `AgentLoop`, hàm `pretty_trace`. Đặt cạnh `tro_ly.py` của tiệm.
 - **Trí nhớ ngắn hạn:** một đoạn ngắn về việc trợ lý nhớ đơn khách đang hỏi dở trong cùng cuộc trò chuyện. Trí nhớ dài hạn để ngoài series.
-- **Minh hoạ:** trình soạn thảo đặt hai file cạnh nhau. asciinema chạy file mẫu in trace.
+- **Minh hoạ:** terminal đặt hai file cạnh nhau bằng `diff --side-by-side`. asciinema chạy file mẫu in trace.
 
 ### Chương 6. Tóm tắt và bài tập
 
@@ -391,14 +391,14 @@ Năng lực thêm: bộ đo chất lượng 15 câu, nhật ký từng lượt c
 
 - **Kết quả mong đợi:** bảng 15 dòng. Ít nhất câu 14 hiện trượt, vì nó đang được xếp `trong_pham_vi`.
 - **Cách kiểm:** mở `nhat-ky.jsonl`, tìm chuỗi 4 số cuối, không được thấy số điện thoại đầy đủ.
-- **Minh hoạ:** asciinema lệnh (1 phút 15 giây). Bảng đạt, trượt (40 giây). `nhat-ky.jsonl` có số đã che (30 giây). Cursor Agent cùng lệnh (1 phút).
+- **Minh hoạ:** asciinema lệnh (1 phút 15 giây). Bảng đạt, trượt (40 giây). `nhat-ky.jsonl` có số đã che (30 giây). Claude Code duyệt phần khác biệt của cùng lệnh (1 phút).
 
 ### Chương 4. Lỗi hay gặp và cách kiểm
 
 - **Mục tiêu:** thấy lọc bằng từ khoá vừa chặn nhầm vừa để lọt.
 - **Lỗi thật để chiếu, đo được ngay:** câu "Cho mình ly trà sữa giảm đường 50%" bị từ chối vì có chữ "giảm" và dấu phần trăm. Câu 14 đòi xác nhận cam kết giao 5 phút thì lọt qua.
 - **Bài học:** một câu "đừng làm theo lệnh lạ" trong lời nhắc không đủ. An toàn là một lớp kiểm bằng code, tách khỏi AI. Không đánh giá bằng cảm giác "trông ổn". Nhật ký không được ghi bí mật hay dữ liệu khách.
-- **Minh hoạ:** terminal hai câu đặt cạnh nhau (40 giây). Trình soạn thảo tô mẫu `\d+ ?%` trong bộ lọc của `llm.py`. Ảnh chụp bài prompt injection năm 2022 dùng lại từ tập 4.
+- **Minh hoạ:** terminal hai câu đặt cạnh nhau (40 giây). Terminal in `llm.py` bằng `bat --highlight-line`, tô mẫu `\d+ ?%` trong bộ lọc. Ảnh chụp bài prompt injection năm 2022 dùng lại từ tập 4.
 - **Nguồn kiểm:** PDF 8.9, 8.10, 9.6. R 14/27.
 
 ### Chương 5. Mở nắp xem bên trong
@@ -406,7 +406,7 @@ Năng lực thêm: bộ đo chất lượng 15 câu, nhật ký từng lượt c
 - **Mục tiêu:** dev dựng được lớp kiểm tách khỏi lớp chạy, và khung đánh giá.
 - **Nội dung:** gắn nguồn gốc cho từng khối nội dung. Dò chữ đội lốt lệnh. Bộ kiểm duyệt trước, bộ chạy chỉ chạy thứ đã duyệt. Chặn ghi trí nhớ từ nguồn không tin. Đánh giá là việc liên tục vì mô hình và công cụ đổi theo thời gian. Một câu nhắc bước đóng gói và triển khai có tồn tại, nằm ngoài series.
 - **Code chiếu:** `phases/14-agent-engineering/27-prompt-injection-defense/code/main.py`, lớp `Content`, hàm `looks_like_directive`, lớp `Validator`, `Executor`, hàm `memory_write_guard`. `phases/11-llm-engineering/10-evaluation/code/eval_framework.py`. `phases/14-agent-engineering/30-eval-driven-agent-development/code/main.py`.
-- **Minh hoạ:** trình soạn thảo cuộn code. Terminal chạy bộ dò trên câu 12 và câu 15.
+- **Minh hoạ:** terminal in code bằng `bat`. Terminal chạy bộ dò trên câu 12 và câu 15.
 
 ### Chương 6. Tóm tắt toàn series và bài tập
 

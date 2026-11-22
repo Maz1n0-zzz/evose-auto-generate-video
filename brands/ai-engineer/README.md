@@ -41,6 +41,7 @@ Bộ `mazino` cũng là khổ ngang nhưng nền tối và tiếng Anh. Bộ nà
 | `brand/open.html` | Khung mở chương. Chỗ chừa xem bên dưới. |
 | `brand/close.html` | Khung kết tập, chỉ thay `__ID__` và `__DURATION__`. Không có logo giữa khung. |
 | `brand/code.html` | Khung chiếu code chạy từng dòng. Chép thẳng từ đây, xem mục bên dưới. |
+| `brand/video-frame.html` | Khung chiếu một clip (b-roll, bản quay trình duyệt) kèm dòng nguồn. Chép thẳng từ đây, xem mục bên dưới. |
 | `overlays/overlay-frame-ai-engineer.png` | Lớp phủ 1920×1080, chỉ có logo Evose ở x 1711–1856, y 44–80. |
 | `overlays/overlay-frame-ai-engineer.html` | Bản gốc của lớp phủ, sửa rồi chụp lại. |
 | `logo/` | Logo Evose navy, chép từ `evose-brand-kit/logos`. `video:brand` chép sang `assets/brand/`. |
@@ -173,6 +174,45 @@ theo hình sẽ gõ sai, nên khung tắt `liga` và `calt`. Đã thấy lỗi n
 **Chuyển động.** Lưới trôi chéo và camera đẩy 3% suốt khung, nên khung không bao giờ đứng yên dù
 lời đọc dừng lâu ở một dòng. Mọi selector GSAP gắn với `[data-composition-id="__ID__"]`, hai khung
 code trong cùng một video không kéo nhau chạy theo.
+
+## Khung chiếu video
+
+Khung 1920×1080 chiếu một clip trong ô 16:9 kèm nhãn ngắn phía trên và dòng nguồn phía dưới.
+`video:brand` không chép file này, nên chép thẳng như khung code:
+
+```bash
+cp brands/ai-engineer/brand/video-frame.html "$DIR/compositions/frames/04-video.html"
+```
+
+| Chỗ chừa | Giá trị |
+|---|---|
+| `__ID__` | id khung, trùng tên file, vd `04-video` |
+| `__DURATION__` | duration của khung, giây. Clip phải dài ít nhất bằng số này |
+| `__CLIP__` | đường dẫn tương đối tới clip trong `assets/`, vd `assets/broll/server-room.mp4` |
+| `__LABEL__` | nhãn chữ hoa màu nhấn phía trên ô, vd `MINH HOẠ`. Khoảng 40 ký tự |
+| `__CREDIT__` | phần sau chữ "Nguồn: ", vd `Mixkit, Mixkit Free License`. Lấy từ `licence` và `author` của file `.source.json`. Khoảng 90 ký tự, dài hơn thì bị cắt bằng dấu ba chấm |
+
+Toạ độ cố định, đo theo CSS của khung:
+
+| Phần | Toạ độ |
+|---|---|
+| Nhãn | x 130, y 120–156 |
+| Ô video | x 363–1557, y 172–844, cỡ 1194×672 |
+| Dòng nguồn | y 852–878 |
+
+Mọi thứ kết thúc trước y 880, nên khung **không có camera đẩy 3%**. Lưới vẫn trôi, còn clip tự
+chuyển động. Ô video dùng `object-fit: cover`, nhưng nên đưa clip về đúng cỡ trước:
+
+```bash
+npm run video:stock -- <url> "$DIR/assets/broll/x.mp4" --box 363,172,1194,672 --start 2 --dur 6 \
+  --licence "Mixkit Free License" --author "Mixkit"
+```
+
+Bản quay trình duyệt từ `video:record-browser` ra 1920×1080, ô sẽ thu nhỏ còn 62%. Chữ trang web
+nhỏ đi tương ứng, nên phóng to trang trước khi quay nếu cần đọc được chữ.
+
+Theo luật nhúng của HyperFrames: thẻ `<video>` không có `crossorigin`, không gọi `play()`, và
+`data-start` chỉ đặt trên thẻ video, không đặt trên khối `.vf-box` bọc ngoài.
 
 ## Vùng an toàn, đo bằng máy
 

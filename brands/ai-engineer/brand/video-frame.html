@@ -1,0 +1,50 @@
+<template>
+<div id="root" data-composition-id="__ID__" data-width="1920" data-height="1080">
+  <style>
+    @font-face { font-family: "Hanken Grotesk"; src: url("assets/fonts/HankenGrotesk-VF.ttf") format("truetype"); font-weight: 100 900; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf") format("truetype"); font-weight: 100 599; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 600 900; }
+
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      font-family: "Hanken Grotesk", sans-serif; color: #0a0a0a; background: #f2f2f0; }
+    .vf-bg { position: absolute; inset: -60px; background-color: #f2f2f0;
+      background-image: radial-gradient(circle, #d6d6d1 1.35px, transparent 1.35px); background-size: 26px 26px; }
+
+    /* Vung nhung video: y <= 880, x 130-1790. Khung nay KHONG co camera day, vi day 3% keo
+       mep duoi xuong qua 880. Video tu chuyen dong nen khung khong dung yen. */
+    .vf-label { position: absolute; left: 130px; top: 120px; height: 36px; line-height: 36px;
+      font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 24px; letter-spacing: .12em;
+      text-transform: uppercase; color: #2563eb; white-space: nowrap; }
+    /* 1194x672 la 16:9, so chan cho h264. video:stock --box 363,172,1194,672 ra dung co nay. */
+    .vf-box { position: absolute; left: 363px; top: 172px; width: 1194px; height: 672px;
+      box-sizing: border-box; border: 2px solid #0a0a0a; border-radius: 10px; overflow: hidden; background: #0a0a0a; }
+    .vf-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .vf-credit { position: absolute; left: 363px; top: 852px; width: 1194px; height: 26px; line-height: 26px;
+      font-family: "JetBrains Mono", monospace; font-size: 20px; color: #6b7280;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+
+  <div class="vf-bg clip" data-start="0" data-duration="__DURATION__" data-track-index="0"></div>
+  <div class="vf-label">__LABEL__</div>
+  <div class="vf-box">
+    <video class="vf-video clip" src="__CLIP__" muted playsinline data-start="0" data-duration="__DURATION__" data-track-index="1"></video>
+  </div>
+  <div class="vf-credit">Nguồn: __CREDIT__</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      var D = __DURATION__;
+      var S = '[data-composition-id="__ID__"] ';
+      var tl = gsap.timeline({ paused: true });
+      // Animate khoi boc, khong animate the video (HyperFrames tu dieu khien video).
+      tl.fromTo(S + ".vf-box", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "expo.out" }, 0);
+      tl.fromTo(S + ".vf-label", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "expo.out" }, 0);
+      tl.fromTo(S + ".vf-credit", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "expo.out" }, 0);
+      tl.fromTo(S + ".vf-bg", { x: 0, y: 0 }, { x: -26, y: -26, duration: D, ease: "none" }, 0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["__ID__"] = tl;
+    })();
+  </script>
+</div>
+</template>

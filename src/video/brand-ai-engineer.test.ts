@@ -211,3 +211,58 @@ describe("khung chiếu code brand/code.html", () => {
     expect(code).toMatch(/\.cf-bg", \{ x: 0, y: 0 \}, \{ x: -26, y: -26, duration: D/);
   });
 });
+
+describe("khung chiếu video brand/video-frame.html", () => {
+  const vf = read("brand", "video-frame.html");
+  const px = (sel: string, prop: string) => {
+    const block = new RegExp(`\\${sel} \\{([^}]*)\\}`).exec(vf);
+    expect(block, sel).not.toBeNull();
+    const m = new RegExp(`(?:^|[;\\s])${prop}: (\\d+)px`).exec(block![1]!);
+    expect(m, `${sel} ${prop}`).not.toBeNull();
+    return Number(m![1]);
+  };
+
+  test("khổ ngang, bắt đầu bằng <template>", () => {
+    expect(vf.trimStart().startsWith("<template>")).toBe(true);
+    expect(vf).toContain('data-width="1920" data-height="1080"');
+  });
+
+  test("đúng bộ chỗ chừa, mọi chỗ chừa khớp mẫu build.ts và có trong README", () => {
+    expect(placeholders(vf)).toEqual(["__CLIP__", "__CREDIT__", "__DURATION__", "__ID__", "__LABEL__"]);
+    const readme = read("README.md");
+    const all = vf.match(/__[A-Za-z0-9_]+__/g) ?? [];
+    for (const p of all) expect(p).toMatch(/^__[A-Z_]+__$/);
+    for (const p of placeholders(vf)) expect(readme.includes(`\`${p}\``), `${p} chưa có trong README`).toBe(true);
+  });
+
+  test("ô video, nhãn và dòng nguồn nằm trong vùng nhúng y ≤ 880, x 130–1790", () => {
+    for (const sel of [".vf-label", ".vf-box", ".vf-credit"]) {
+      const left = px(sel, "left");
+      const top = px(sel, "top");
+      const h = px(sel, "height");
+      expect(left).toBeGreaterThanOrEqual(130);
+      expect(top).toBeGreaterThanOrEqual(120);
+      expect(top + h).toBeLessThanOrEqual(880);
+      if (sel !== ".vf-label") expect(left + px(sel, "width")).toBeLessThanOrEqual(1790);
+    }
+    // Không có camera đẩy: phóng 3% sẽ kéo mép dưới quá 880.
+    expect(vf).not.toMatch(/scale:/);
+  });
+
+  test("ô video khớp lệnh video:stock ghi trong README", () => {
+    const box = `${px(".vf-box", "left")},${px(".vf-box", "top")},${px(".vf-box", "width")},${px(".vf-box", "height")}`;
+    expect(box).toBe("363,172,1194,672");
+    expect(read("README.md")).toContain(`--box ${box}`);
+  });
+
+  test("theo luật nhúng video: muted, không crossorigin, không điều khiển video bằng script", () => {
+    expect(vf).toMatch(/<video class="vf-video clip" src="__CLIP__" muted playsinline data-start="0" data-duration="__DURATION__"/);
+    expect(vf).not.toMatch(/crossorigin|\.play\(|\.pause\(|currentTime/);
+    expect(vf).toMatch(/<div class="vf-box">/);
+  });
+
+  test("tất định và selector gắn vào khung này", () => {
+    expect(vf).not.toMatch(/Math\.random|Date\.|repeat:\s*-1/);
+    expect(vf).not.toMatch(/tl\.(?:to|from|fromTo|set)\(\s*["']\./);
+  });
+});

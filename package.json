@@ -20,6 +20,8 @@
     "video:packets": "tsx src/video/packets.ts",
     "video:build": "tsx src/video/build.ts",
     "video:join": "tsx src/video/join.ts",
+    "video:record-browser": "tsx src/video/record-browser.ts",
+    "video:stock": "tsx src/video/stock.ts",
     "capture": "node scripts/capture-screenshot.js"
   },
   "keywords": [

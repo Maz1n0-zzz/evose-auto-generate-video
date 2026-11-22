@@ -99,3 +99,5 @@ Chốt thêm sau chặng A:
 3. Công cụ "làm cùng mình": dùng ChatGPT và Claude bản web, hay Claude Code, Cursor?
 4. Có tạo key Pexels hoặc Pixabay không. Có cho dùng Higgsfield làm b-roll không.
 5. Xưng hô: "mình" và "các bạn", nhắc Evose ở đầu và cuối tập?
+
+10. Chốt 22/11/2026: bỏ Cursor, toàn bộ phần "làm cùng mình" quay bằng Claude Code. Mazino không tự quay.

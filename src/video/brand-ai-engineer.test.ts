@@ -256,7 +256,7 @@ describe("khung chiếu video brand/video-frame.html", () => {
   });
 
   test("theo luật nhúng video: muted, không crossorigin, không điều khiển video bằng script", () => {
-    expect(vf).toMatch(/<video class="vf-video clip" src="__CLIP__" muted playsinline data-start="0" data-duration="__DURATION__"/);
+    expect(vf).toMatch(/<video id="__ID__-clip" class="vf-video clip" src="__CLIP__" muted playsinline data-start="0" data-duration="__DURATION__"/);
     expect(vf).not.toMatch(/crossorigin|\.play\(|\.pause\(|currentTime/);
     expect(vf).toMatch(/<div class="vf-box">/);
   });

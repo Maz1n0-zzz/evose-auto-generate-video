@@ -4,6 +4,38 @@ Bộ này dùng cho series bài giảng YouTube "Trở thành AI Engineer từ c
 Mỗi chương là một lượt `/create-video` riêng, dài 2 tới 3 phút, rồi `npm run video:join`
 nối các chương thành một tập 12 tới 18 phút.
 
+### Vai người dạy (chốt 22/11/2026, đè lên mọi luật cũ khi khác nhau)
+
+- **Video là người dạy.** Lời đọc xưng "mình", gọi người xem là "các bạn". Mọi ví dụ, so sánh,
+  câu hỏi là của chính bài giảng.
+- **Evose chỉ nhắc ở câu mở đầu tập và ở câu kêu gọi cuối tập.** Không nhắc ở giữa.
+- **Lời đọc không bao giờ trích nguồn soạn bài.** Cấm các chữ "repo", "bài học này", "theo tài liệu",
+  "PDF", "tác giả" và tên tác giả lộ trình. Không chiếu nguyên văn, không đọc nguyên văn tài liệu soạn bài.
+- **Repo và PDF chỉ là tư liệu soạn bài**, dùng để kiểm kiến thức, lấy ý bài tập và câu hỏi phỏng vấn.
+  Ghi công một lần ở mô tả YouTube và một dòng nhỏ ở thẻ kết. Chỉ chương 5 được chiếu code repo,
+  và khung đó phải có dòng nhỏ "Code: ai-engineering-from-scratch, giấy phép MIT".
+- **Hai lớp người xem.** Chương 1 tới 4 và chương 6 dành cho người vibe code, chưa học lập trình
+  bài bản. Chương 5 "Mở nắp xem bên trong" dành cho dev. Đầu chương 5 có một câu mời người không
+  code chuyển sang chương 6.
+- **Khuôn sáu chương cố định:** 1 Câu chuyện mở, 2 Khái niệm bằng ví dụ đời thường, 3 Làm cùng mình,
+  4 Lỗi hay gặp và cách kiểm, 5 Mở nắp xem bên trong, 6 Tóm tắt, bài tập, câu hỏi phỏng vấn, kêu gọi.
+- **Chương 3 dùng bản quay màn hình thật** Claude Code hoặc Cursor làm trên dự án Tiệm Trà Mây Chiều.
+  Máy quay dùng cấu hình sạch, không nạp `CLAUDE.md` toàn cục. Khung hình không được lộ output của
+  cấu hình riêng như cách xưng "anh" hay lời đề xuất gọi agent soát code.
+- **Thuật ngữ giải thích ngay lần đầu nhắc**, kèm một so sánh đời thường.
+
+### Minh hoạ thật
+
+- **Mỗi chương tối thiểu ba minh hoạ thật:** bản quay màn hình, ảnh chụp tin tức hoặc bài khoa học
+  đã kiểm có ghi nguồn, hoặc clip kho từ Wikimedia Commons, Internet Archive, NASA, Mixkit, Coverr.
+  Hiệu ứng dựng bằng code chỉ bổ sung, không thay ba minh hoạ đó.
+- **Không dùng Higgsfield hay bất kỳ hình, video nào do AI tạo.** Không dùng Pexels, Pixabay, Videvo.
+- Mỗi clip, ảnh tải về ghi URL trang, giấy phép và ngày tải vào `SOURCES.md` của chương.
+- **Video nhúng nằm trong y ≤ 880 và x 130–1790.** Phụ đề y 900–1080 không được đè lên hình.
+- Ảnh chụp tin tức chụp hẹp tiêu đề và đoạn đang bình luận, ghi tên báo và ngày ở góc dưới,
+  hiện 3 tới 6 giây đúng lúc lời đọc bình luận đoạn đó. Hình arXiv ghi "Tác giả và cộng sự, năm,
+  arXiv:mã" trên khung.
+
 ### Khổ hình và vùng an toàn
 
 - **Canvas 1920×1080, khung NGANG.** Captions: enabled. Frontmatter STORYBOARD phải có
@@ -50,13 +82,13 @@ nối các chương thành một tập 12 tới 18 phút.
   ở lần đầu xuất hiện.
 - Không bịa số ngoài lời đọc. Không dùng logo thật của hãng khác, chỉ chip chữ.
   Không tiếng Việt trong hiệu ứng xáo chữ ngẫu nhiên.
-- **Được chiếu code.** Code phải ngắn, tối đa khoảng 14 dòng một khung, và chép từ nguồn thật
-  (repo bài học, tài liệu chính chủ). Không tự viết code "cho đẹp" rồi gán là của nguồn.
+- **Được chiếu code.** Code phải ngắn, tối đa khoảng 14 dòng một khung, và chép từ file thật
+  (code dự án tiệm, tài liệu chính chủ, code repo chỉ ở chương 5 kèm dòng ghi công MIT). Không tự viết code "cho đẹp" rồi gán là của nguồn.
   Output hiện trên khung phải là output chép từ một lần chạy thật. Không bịa output.
 - Chiếu code thì dùng khung có sẵn `brands/ai-engineer/brand/code.html`. Claude tự điền,
   không giao worker. Code hiện từng dòng, dòng đang nói tới sáng lên bằng màu nhấn, các dòng
   khác mờ đi. Cách điền và cách escape ký tự `< > &` xem README của bộ.
-- Ảnh thật chỉ dùng khi gói có dòng asset_candidates, đường dẫn dạng assets/<file>.
+- Ảnh và clip thật nằm trong `assets/`, tham chiếu đường dẫn tương đối dạng assets/<file>, có dòng tương ứng trong `SOURCES.md`.
 - **Không dùng ký tự ✓ (U+2713) hay ✔ (U+2714).** Cả Hanken Grotesk lẫn JetBrains Mono đều
   không có hai glyph này, trình duyệt sẽ vẽ bằng font hệ thống lệch nét hoặc ra ô trống.
   Cần dấu đạt thì viết chữ "Đạt" trong chip, hoặc dùng SVG nội tuyến:
@@ -64,8 +96,9 @@ nối các chương thành một tập 12 tới 18 phút.
 
 ### Lời đọc kiểu bài giảng (đè lên luật lời đọc TikTok của skill)
 
-1. **Được dùng thuật ngữ**, nhưng lần đầu nhắc thì giải thích ngay bằng tiếng Việt đời thường.
-   Ví dụ: "agent, tức là một chương trình tự quyết bước tiếp theo".
+1. **Được dùng thuật ngữ**, nhưng lần đầu nhắc thì giải thích ngay bằng tiếng Việt đời thường
+   kèm một so sánh. Ví dụ: "agent, tức là một chương trình tự quyết bước tiếp theo, giống nhân viên
+   mới được giao trọn một đơn".
 2. **Mỗi khung 2 tới 3 câu.** Vẫn kể một mạch, nối bằng "vì", "nên", "còn", "mà".
 3. **Một chương nhắm 2 phút 30 tới 2 phút 50**, tức khoảng 540 tới 600 chữ, chia 11 tới 13 khung.
    Trần cứng: cả SCRIPT.md tối đa 2900 ký tự lời đọc (`src/video/voice.ts:39`), khoảng 630 chữ,

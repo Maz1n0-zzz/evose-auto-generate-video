@@ -67,9 +67,14 @@ mục 5 giữ nguyên, nhưng vì ít khung hơn nên tối đa ba khung có th�
 ## Hồ sơ bài giảng dài (series YouTube 16:9)
 
 Dùng khi làm video YouTube ngang dài 12 tới 18 phút, ví dụ series "Trở thành AI Engineer từ
-con số không" (`docs/series-ai-engineer/LO-TRINH-SERIES.md`). Một tập không dựng trong một lượt.
+con số không" (`docs/series-ai-engineer/GIAO-TRINH.md`). Một tập không dựng trong một lượt.
 Mỗi chương dài 2 tới 3 phút là một lượt `/create-video` bình thường, đi đủ Bước 1 tới Bước 9.
 Xong đủ chương thì nối lại bằng `video:join`.
+
+Bản làm lại từ 22/11/2026: video là người dạy, xưng "mình", gọi "các bạn". Lời đọc không trích
+repo hay PDF soạn bài. Khuôn sáu chương cố định, chương 3 quay màn hình thật, chương 5 cho dev.
+Mỗi chương tối thiểu ba minh hoạ thật, không dùng hình do AI tạo. Luật đủ ở mục "Vai người dạy"
+và "Minh hoạ thật" của `brands/ai-engineer/brand/rules.md`. Brief chương ở `output/series-brief-v2/`.
 
 Khác quy trình tin tức ở bảy chỗ:
 

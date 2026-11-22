@@ -2,7 +2,21 @@
 
 Hồ sơ cho series YouTube "Trở thành AI Engineer từ con số không". Video **NGANG 1920×1080**,
 tiếng Việt, nhìn theo Evose: giấy sáng, lưới chấm, một màu nhấn mỗi cảnh.
-Dựng ngày 17/11/2026. Lộ trình series ở `docs/series-ai-engineer/LO-TRINH-SERIES.md`.
+Dựng ngày 17/11/2026. Bản làm lại từ 22/11/2026 theo `docs/series-ai-engineer/GIAO-TRINH.md`
+và `docs/series-ai-engineer/KE-HOACH-LAM-LAI.md`. Lộ trình cũ `LO-TRINH-SERIES.md` chỉ còn để tra.
+
+## Luật dạy từ bản làm lại
+
+| Luật | Cụ thể |
+|---|---|
+| Người dạy | Video xưng "mình", gọi "các bạn". Evose chỉ ở đầu và cuối tập |
+| Nguồn soạn bài | Repo và PDF chỉ để kiểm kiến thức. Lời đọc không nhắc "repo", "bài học này", "theo tài liệu", "tác giả" |
+| Ghi công | Mô tả YouTube và một dòng nhỏ ở thẻ kết. Dòng MIT trên khung chỉ khi chiếu code repo ở chương 5 |
+| Người xem | Chương 1 tới 4 và 6 cho người vibe code. Chương 5 cho dev |
+| Minh hoạ | Tối thiểu ba minh hoạ thật mỗi chương. Không dùng hình do AI tạo. Ghi nguồn vào `SOURCES.md` |
+| Video nhúng | y ≤ 880, x 130–1790 |
+
+Chi tiết ở mục "Vai người dạy" và "Minh hoạ thật" của `brand/rules.md`.
 
 ## Khác bộ Evose mặc định ở đâu
 
@@ -13,7 +27,7 @@ Dựng ngày 17/11/2026. Lộ trình series ở `docs/series-ai-engineer/LO-TRIN
 | Lời đọc | cho người lướt TikTok, ít thuật ngữ | bài giảng, được dùng thuật ngữ nhưng phải giải thích lần đầu |
 | Câu kêu gọi evose.ai | khung cuối mọi video | chỉ khung cuối của chương cuối mỗi tập |
 | Logo | header và footer của lớp phủ dọc | một logo nhỏ góc trên phải |
-| Code trên khung | không có | được chiếu, chép từ nguồn thật |
+| Code trên khung | không có | được chiếu, chép từ file thật. Code repo chỉ ở chương 5 |
 
 Bộ `mazino` cũng là khổ ngang nhưng nền tối và tiếng Anh. Bộ này lấy cấu trúc của nó,
 đổi sang bảng màu và giọng Evose.

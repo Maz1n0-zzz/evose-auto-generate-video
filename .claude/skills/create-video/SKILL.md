@@ -203,6 +203,19 @@ Ra `assets/voice/NN.mp3`, `audio_meta.json`, và `.hyperframes/words.txt` — b�
 Scene phải lấy từ đây. Đã có giọng thì lệnh không gọi lại ElevenLabs; muốn đọc
 lại (sửa lời) thì xoá `$DIR/assets/voice` rồi chạy lại.
 
+Hết quota ElevenLabs thì dùng giọng OmniVoice chạy trên máy (clone giọng Nhật Phong từ
+`~/Projects/thu-omnivoice/ref.wav`, bản fine-tune tiếng Việt, 32 bước, chạy trên MPS):
+
+```bash
+TTS_PROVIDER=omnivoice npm run video:voice -- $DIR                  # đọc mọi dòng
+npm run video:voice -- $DIR --provider omnivoice --lines 5,6        # chỉ đọc lại dòng 5 và 6
+```
+
+Mỗi dòng đọc riêng một lần, bỏ thẻ cảm xúc, kéo về -16,5 LUFS, đuôi có 0,2 giây lặng.
+Mốc chữ lấy từ mlx-whisper rồi khớp ngược về lời SCRIPT, ghi thêm `NN.omnivoice.json`
+để lượt `video:voice` sau không đè mốc. Chậm khoảng gấp đôi thời lượng tiếng. Đổi chỗ cài
+bằng `OMNIVOICE_HOME`.
+
 ## Bước 4 — Viết STORYBOARD.md
 
 Theo đúng khuôn của `docs/vi-du-video/ai-my-canh-tranh-gia/STORYBOARD.md`:

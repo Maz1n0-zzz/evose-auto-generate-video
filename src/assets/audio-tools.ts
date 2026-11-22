@@ -121,7 +121,7 @@ export function gainForTarget(info: LoudnessInfo, targetLufs = TARGET_LUFS): num
  * tốn công. Dưới 0.1 dB thì tai không nghe ra, bỏ hẳn cho gọn chuỗi.
  * Trả về chuỗi kết thúc bằng dấu phẩy để nối tiếp vào chuỗi lọc phía sau.
  */
-function levelSteps(gainDb: number): string {
+export function levelSteps(gainDb: number): string {
   if (Math.abs(gainDb) < 0.1) return "";
   const volume = `volume=${gainDb.toFixed(2)}dB,`;
   if (gainDb <= 0) return volume;

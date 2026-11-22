@@ -188,9 +188,16 @@ describe("ElevenLabsClient — đọc một lần kèm mốc thời gian", () =>
 });
 
 describe("ElevenLabsClient — lỗi", () => {
-  it("401 báo sai API key và không thử lại", async () => {
+  it("401 báo sai key hoặc hết quota và không thử lại", async () => {
     nock(BASE).post(`/v1/text-to-speech/${VOICE}`).reply(401, "nope");
-    await expect(client("eleven_v3").generate("x", out)).rejects.toThrow(/invalid API key/);
+    await expect(client("eleven_v3").generate("x", out)).rejects.toThrow(/401 \(sai key hoặc hết quota\)/);
+  });
+
+  it("401 hết quota nêu nguyên văn lỗi từ API", async () => {
+    nock(BASE)
+      .post(`/v1/text-to-speech/${VOICE}`)
+      .reply(401, { detail: { status: "quota_exceeded", message: "You have 0 credits remaining" } });
+    await expect(client("eleven_v3").generate("x", out)).rejects.toThrow(/0 credits remaining/);
   });
 
   it("400 nêu rõ nguyên văn lỗi từ API", async () => {

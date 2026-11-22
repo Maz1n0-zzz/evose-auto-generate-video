@@ -106,7 +106,11 @@ export class ElevenLabsClient implements TtsClient {
         lastErr = e;
         const err = e as AxiosError;
         const status = err.response?.status;
-        if (status === 401) throw new Error("ElevenLabs: invalid API key (401)");
+        // ElevenLabs trả 401 cả khi hết quota (quota_exceeded), không chỉ khi sai key.
+        if (status === 401) {
+          const detail = readErrorBody(err);
+          throw new Error(`ElevenLabs: 401 (sai key hoặc hết quota)${detail ? `: ${detail}` : ""}`);
+        }
         if (status !== undefined && status < 500 && status !== 429) {
           const detail = readErrorBody(err);
           throw new Error(

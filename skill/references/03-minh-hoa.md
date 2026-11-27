@@ -34,6 +34,8 @@ npm run -s capture -- --url "<url>" --out "$DIR/assets/tin-<ten>-3.png" --mode n
 2. Chụp hẹp tiêu đề và đúng đoạn bình luận. Ghi tên báo và ngày ở góc dưới khung.
 3. Hiện 3 tới 6 giây, đúng lúc lời đọc bình luận đoạn đó.
 4. Mở ảnh ra nhìn trước khi dùng. Trang có hộp cookie hay quảng cáo che chữ thì chụp lại với selector khác.
+   Lệnh có thể báo `ok` mà ảnh vẫn trắng (trang chặn bot hoặc chưa tải xong). Ảnh dưới khoảng 30 KB gần như
+   chắc là trang trắng. Kiểm cỡ file bằng `ls -l`, rồi nhìn. Hỏng thì đổi sang bài báo khác cùng sự việc.
 5. Lệnh cần Chrome hoặc Chromium. Không thấy thì đặt `CHROME_PATH`.
 
 ## 4. Hình bài khoa học
@@ -53,7 +55,7 @@ ffmpeg -y -i trang-<trang>.png -vf "crop=iw:iw*0.36:0:ih*0.08,scale=1600:-2" hin
 
 | Kho | Giấy phép | Cách tìm | Bẫy |
 |---|---|---|---|
-| Wikimedia Commons | Chỉ CC0, Public domain, CC BY, CC BY-SA | API `commons.wikimedia.org/w/api.php?action=query&list=search&srnamespace=6&srsearch=...`, rồi `prop=imageinfo&iiprop=url\|extmetadata` | File gốc rất nặng. Lấy bản chuyển mã `upload.wikimedia.org/wikipedia/commons/transcoded/<a>/<ab>/<tên>/<tên>.720p.vp9.webm`. Giấy phép ở `extmetadata.LicenseShortName`. CC BY và CC BY-SA bắt buộc ghi tác giả |
+| Wikimedia Commons | Chỉ CC0, Public domain, CC BY, CC BY-SA | API `commons.wikimedia.org/w/api.php?action=query&list=search&srnamespace=6&srsearch=...`, rồi `prop=imageinfo&iiprop=url\|extmetadata&iiurlwidth=1920` | Ảnh: lấy `thumburl` mà API trả về, đừng tự ghép URL thu nhỏ vì nhiều cỡ trả lỗi. File gốc rất nặng. Lấy bản chuyển mã `upload.wikimedia.org/wikipedia/commons/transcoded/<a>/<ab>/<tên>/<tên>.720p.vp9.webm`. Giấy phép ở `extmetadata.LicenseShortName`. CC BY và CC BY-SA bắt buộc ghi tác giả |
 | Internet Archive, bộ Prelinger | Phần lớn public domain, đọc từng item | `archive.org/advancedsearch.php?q=...&output=json`, rồi `archive.org/metadata/<id>` | Không đoán tên file, đọc danh sách file từ `/metadata/<id>` |
 | NASA | Public domain | `images-api.nasa.gov/search?q=...&media_type=video` | Lấy bản `~orig`, bản `~small` chỉ 640x360. Không dùng logo NASA |
 | Mixkit | Mixkit Free License | link mp4 nằm trong HTML trang `mixkit.co/free-stock-video/<từ khoá>/` | Bản 1080p trả 403, dùng 720p. Đọc nút giấy phép từng clip |

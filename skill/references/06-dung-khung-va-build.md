@@ -27,6 +27,10 @@ music: none (chương không có nhạc riêng, nhạc nền trải một lần 
 
 Thiếu `format` thì máy dựng khung dọc. Thiếu `lang` thì `video:build` dừng. `title` thành tên chương khi nối.
 
+Duration: lệnh `video:voice` điền sẵn bằng độ dài giọng. Hai chỗ phải sửa tay sau đó:
+1. Khung 1 (khung mở) ngắn hơn 4 giây thì đặt lên 4 giây. Khung mở vẫn chuyển động, đừng kéo dài câu.
+2. Khung cuối của chương đặt dài hơn giọng ít nhất 0,8 giây để chữ cuối không cụt. Đừng trông vào `Pad`.
+
 ### 2.2 Video direction
 
 Mục `## Video direction` đứng trước Frame 1. Chép từ `examples/chuong-mau/STORYBOARD.md` rồi sửa phần riêng:
@@ -132,10 +136,14 @@ Viết xong một khung thì đọc lại chính file đó và soát vùng an to
 
 ```bash
 npm run video:build -- "$DIR" --no-render
-cd "$DIR" && npx --yes hyperframes@0.8.96 snapshot --at <3 mốc giây mỗi khung, cách nhau dấu phẩy> --no-end --timeout 15000
+(cd "$DIR" && npx --yes hyperframes@0.8.96 snapshot --at <3 mốc giây mỗi khung, cách nhau dấu phẩy> --no-end --timeout 15000)
 ```
 
-Ảnh nằm ở `$DIR/.hyperframes/artifacts/snapshots/<id>/`. Mở từng ảnh ra nhìn. Lỗi rõ (chữ bị cắt, đè nhau,
+Lệnh in thư mục chứa ảnh. Bản 0.8.96 ghi vào `$DIR/snapshots/`, bản khác có thể ghi vào
+`$DIR/.hyperframes/artifacts/snapshots/<id>/`. Mở từng ảnh ra nhìn.
+
+Lệnh snapshot chạy trong ngoặc tròn để thư mục làm việc quay về `SKILL_DIR`. Gọi `npm run video:*` khi đang
+đứng trong thư mục chương thì npm đọc `package.json` của chương và không chạy gì cả. Lỗi rõ (chữ bị cắt, đè nhau,
 chạm dải phụ đề, chạm logo, nửa khung trống) thì sửa khung đó, hoặc giao lại kèm mô tả lỗi và mốc giây.
 
 `--no-render` báo "còn chỗ chưa điền" là còn `__X__` trong một khung. Báo lỗi lint thì đọc dòng lỗi, sửa đúng chỗ.

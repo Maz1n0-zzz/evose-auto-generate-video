@@ -48,7 +48,8 @@ Series YouTube tiếng Việt, khổ 16:9. Mỗi chương là một thư mục d
 - 16:9 cấm chuyển cảnh `push-slide UP`. Camera đẩy tối đa 3%.
 - Không ký tự ✓ ✔. Cần dấu đạt thì dùng SVG trong `brand/rules.md`.
 - Không SFX trong 0,3 giây đầu chương. SFX cuối kết thúc trước giây cuối chương.
-- Không đọc, không ghi `.env*`. Không `rm -rf`. Không cài phần mềm hệ thống. Không sửa `src/`, `brands/`, `template/`.
+- Không đọc, không ghi `.env*`. Không `rm -rf`. Không cài phần mềm hệ thống. Không sửa `src/`, `template/`, `vendor/`.
+- `brands/` chỉ sửa ở bước chuẩn bị series (điền `brand.config.json`, thêm logo). Đang dựng chương thì không sửa `brands/`.
 - Script có tách từ theo dấu cách thì chạy bằng `bash`.
 - Render và nối tập chạy bằng `nohup`, chờ bằng PID. Tối đa 2 render cùng lúc trên máy.
 

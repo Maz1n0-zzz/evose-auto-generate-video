@@ -53,7 +53,7 @@ Kiểm bộ nhớ trước mỗi lượt render. Máy bắt đầu dùng swap nh
 Render, nối tập, quay terminal có thể chạy 5 tới 30 phút. Phiên agent có thể kết thúc giữa chừng.
 
 1. Chạy bằng `nohup ... > <file>.log 2>&1 &` và ghi PID ra file.
-2. Chờ bằng PID trong cùng một lệnh, có trần thời gian:
+2. Chờ bằng PID trong cùng một lệnh, có trần thời gian. macOS không có sẵn lệnh `timeout`, nên dùng vòng lặp:
    `for i in $(seq 1 60); do kill -0 $(cat x.pid) 2>/dev/null || break; sleep 30; done`
 3. Xong thì đọc đuôi log, kiểm file ra có thật, rồi mới ghi STATE.md.
 4. Phiên mới thấy STATE.md ghi "đang chạy" thì kiểm PID còn sống không trước khi chạy lại.
@@ -68,7 +68,7 @@ Bạn dựng ĐÚNG MỘT chương của series. Thư mục skill: <SKILL_DIR>. 
 <series>/recordings/tap-NN/notes.md, <SKILL_DIR>/examples/chuong-mau/.
 Làm Bước 4 của SKILL.md, việc 1 tới 7. Luật tài nguyên: KHÔNG tự chạy video:voice, khi SCRIPT.md xong thì
 dừng và báo "CẦN GIỌNG <DIR>". Render bằng nohup, chờ bằng PID, tối đa 1 render của bạn cùng lúc, tối đa
-2 người dựng khung. Không đọc .env*, không rm -rf, không cài phần mềm, không sửa src/ brands/ template/.
+2 người dựng khung. Không đọc .env*, không rm -rf, không cài phần mềm, không sửa src/ brands/ template/ vendor/.
 Lỗi pipeline thì ghi file:dòng vào báo cáo, không tự sửa.
 Báo cáo dưới 150 chữ: đường dẫn final.mp4, độ dài, LUFS, số minh hoạ thật kèm loại, BLOCKER đã sửa,
 MINOR còn lại, lỗi pipeline.

@@ -15,7 +15,8 @@ description: >
 Skill này là một quy trình đã chạy thật: sáu tập, mỗi tập sáu chương, cộng một video chuẩn bị máy.
 Mỗi chương dài 1,5 tới 4 phút. Nối sáu chương ra một tập 12 tới 18 phút.
 
-Thư mục chứa file này gọi là `SKILL_DIR`. Mọi lệnh `npm run ...` chạy từ `SKILL_DIR`.
+Thư mục chứa file này gọi là `SKILL_DIR`. Mọi lệnh `npm run ...` chạy từ `SKILL_DIR`, không chạy từ thư mục
+chương (thư mục chương có `package.json` riêng, npm sẽ đọc nhầm và không chạy gì).
 Mọi đường dẫn tương đối trong skill tính từ `SKILL_DIR`.
 
 ## Việc của bạn và việc của máy
@@ -44,9 +45,12 @@ Mọi đường dẫn tương đối trong skill tính từ `SKILL_DIR`.
 cd "$SKILL_DIR" && bash setup.sh --check
 ```
 
-Lệnh in từng mục ĐẠT hoặc THIẾU. Thiếu Node, ffmpeg hay khoá ElevenLabs thì dừng, chép nguyên văn
-dòng báo cho người dùng. Thiếu công cụ tuỳ chọn (asciinema, agg, expect, Whisper) thì vẫn làm được,
-chỉ mất phần quay terminal hoặc cổng nghe lại. Chưa cài lần nào thì người dùng chạy `bash setup.sh`.
+Lệnh in từng mục ĐẠT hoặc THIẾU. Thiếu Node, ffmpeg, python3 hay node_modules thì dừng, chép nguyên văn
+dòng báo cho người dùng. Chưa cài lần nào thì người dùng chạy `bash setup.sh`.
+
+Thiếu khoá ElevenLabs thì báo người dùng ngay, nhưng vẫn làm tiếp tới hết việc 3 của Bước 4 (giáo trình,
+minh hoạ, lời đọc). Dừng trước `video:voice` và chờ người dùng nhập khoá bằng `bash setup.sh`.
+Thiếu công cụ tuỳ chọn (asciinema, agg, expect, Whisper, Chrome) thì vẫn làm được, chỉ mất phần đó.
 
 ## Bước 1. Hỏi người dùng năm điều
 

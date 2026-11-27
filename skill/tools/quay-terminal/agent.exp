@@ -1,0 +1,95 @@
+#!/usr/bin/expect -f
+# Lái một phiên agent lập trình trên terminal, chạy BÊN TRONG asciinema:
+#
+#   asciinema rec -q --window-size 100x28 -c "expect agent.exp <thư mục dự án> <rc> <lệnh.txt> <mốc.txt>" q1.cast
+#
+# <rc>       file rc của bash, định nghĩa hàm `agent` chạy CLI ở cấu hình sạch (xem rc-sach.sh).
+# <lệnh.txt> lệnh giao việc, dán NGUYÊN VĂN bằng bracketed paste.
+# <mốc.txt>  ghi giây của từng sự kiện (launch, submit, permit, deny, done) để biết chỗ cắt.
+#
+# Biến môi trường (đều có mặc định):
+#   AGENT_CMD    lệnh CLI thật mà hàm `agent` trong rc gọi (đi qua env -i nhờ agent.exp chuyển tiếp)
+#   QUAY_HOME    HOME sạch của phiên quay (mặc định HOME hiện tại)
+#   AGENT_LAUNCH lệnh gõ để mở agent (mặc định "agent", tức hàm trong rc)
+#   APPROVE_RE   chữ báo agent đang hỏi duyệt (mặc định "Do you want|Allow this|Approve")
+#   APPROVE_KEY  phím chọn đồng ý (mặc định Enter, tức mục 1 "Yes")
+#   DENY_RE      lệnh nào phải TỪ CHỐI: đọc khoá, in biến môi trường, đọc .env
+#   DONE_RE      chữ báo agent làm xong (mặc định dạng "Brewed for 34s" của Claude Code)
+#   TRUST_RE     hộp thoại tin thư mục lần đầu (mặc định "trust")
+#   HOLD_MS      giữ hộp thoại bao lâu trước khi bấm, để người xem kịp đọc (mặc định 3000)
+#   IDLE_SEC     im lặng bao lâu thì coi là xong (mặc định 25), MAX_SEC trần cả phiên (mặc định 900)
+
+lassign $argv dir rcf pf mkf
+if {$mkf eq ""} { puts stderr "dùng: expect agent.exp <thư mục dự án> <rc> <lệnh.txt> <mốc.txt>"; exit 2 }
+proc envor {k d} { global env; if {[info exists env($k)] && $env($k) ne ""} { return $env($k) }; return $d }
+set home      [envor QUAY_HOME [envor HOME /tmp]]
+set launch    [envor AGENT_LAUNCH agent]
+set approveRe [envor APPROVE_RE {Do you want|Allow this|Approve}]
+set approveK  [envor APPROVE_KEY "\r"]
+set denyRe    [envor DENY_RE {(^|[ ;&|(])(env|printenv)([ );]|$)|export [A-Z_]+=|\$\{?[A-Z_]*(KEY|TOKEN|SECRET)|cat [^|;]*\.env|security (find|dump)}]
+set doneRe    [envor DONE_RE {[A-Za-z]+ed for [0-9]+(s|m)}]
+set trustRe   [envor TRUST_RE {[Tt]rust}]
+set holdms    [envor HOLD_MS 3000]
+set idleSec   [envor IDLE_SEC 25]
+set maxSec    [envor MAX_SEC 900]
+
+set mk [open $mkf w]
+set t0 [clock milliseconds]
+proc mark {s} { global mk t0; puts $mk "[expr {([clock milliseconds]-$t0)/1000.0}] $s"; flush $mk }
+proc w {ms} { after $ms }
+# Gõ từng ký tự, nhịp đều như người gõ. Không dùng rand: hai lần quay cùng kịch bản phải giống nhau.
+proc typ {s} { foreach c [split $s ""] { send -- $c; after 55 } }
+proc clean {s} { return [regsub -all {\x1b\[[0-9;?]*[ -/]*[@-~]} $s " "] }
+
+set f [open $pf r]; fconfigure $f -encoding utf-8; set prompt [string trim [read $f]]; close $f
+log_user 1
+set timeout 2
+spawn -noecho env -i HOME=$home USER=[envor USER user] LOGNAME=[envor USER user] PATH=$env(PATH) \
+  LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 TERM=xterm-256color BASH_SILENCE_DEPRECATION_WARNING=1 QUAY_DIR=$dir AGENT_CMD=[envor AGENT_CMD ""] bash --rcfile $rcf -i
+w 1500
+typ $launch; w 400; send "\r"; mark launch
+
+# Hộp thoại tin thư mục (chỉ có ở lần đầu mở agent trong thư mục mới).
+set roll ""
+set until [expr {[clock seconds] + 12}]
+while {[clock seconds] < $until} {
+  expect -re ".+" { append roll $expect_out(0,string) } timeout {} eof { break }
+  if {[regexp $trustRe [clean $roll]]} { w 2000; send "\r"; mark trust; break }
+}
+w 4000
+mark ready
+send -- "\033\[200~$prompt\033\[201~"
+w 2500
+send "\r"; mark submit
+
+set roll ""
+set start [clock seconds]
+set last [clock seconds]
+while {1} {
+  expect -re ".+" { append roll $expect_out(0,string); set last [clock seconds] } timeout {} eof { mark eof; break }
+  set roll [string range $roll end-8000 end]
+  set c [clean $roll]
+  if {[regexp $approveRe $c]} {
+    w $holdms
+    expect -re ".+" { append roll $expect_out(0,string) } timeout {}
+    set c [clean $roll]
+    if {[regexp $denyRe $c]} {
+      send "\033"; mark deny; w 3000
+      typ "Không đọc khoá, không in biến môi trường. Làm tiếp phần còn lại."; w 600; send "\r"; mark followup
+    } else {
+      send -- $approveK; mark permit
+    }
+    set roll ""
+    set last [clock seconds]
+    continue
+  }
+  if {[regexp $doneRe $c]} { mark done; break }
+  if {[clock seconds] - $last > $idleSec} { mark idle; break }
+  if {[clock seconds] - $start > $maxSec} { mark giveup; break }
+}
+w 6000
+send "\003"; w 800; send "\003"; w 2500
+mark exit
+send "exit\r"
+expect eof
+close $mk

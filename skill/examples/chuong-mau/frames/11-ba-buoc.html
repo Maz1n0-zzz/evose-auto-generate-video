@@ -1,0 +1,190 @@
+<template>
+<div id="root" data-composition-id="11-ba-buoc" data-width="1920" data-height="1080">
+  <style>
+    @font-face { font-family: "Hanken Grotesk"; src: url("assets/fonts/HankenGrotesk-VF.ttf") format("truetype"); font-weight: 100 900; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf") format("truetype"); font-weight: 100 599; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 600 900; }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      font-family: "Hanken Grotesk", sans-serif; color: #0a0a0a; }
+    .f11-bg { position: absolute; left: -60px; top: -60px; width: 2040px; height: 1200px; background-color: #f2f2f0;
+      background-image: radial-gradient(circle, #d6d6d1 1.35px, transparent 1.35px); background-size: 26px 26px; }
+    .f11-mono { font-family: "JetBrains Mono", monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .f11-abs { position: absolute; }
+
+    /* Vung an toan y 120-860, x 130-1790. Camera phong 3% quanh tam (960,540). */
+    #f11-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+    /* Nhom tren: tieu de + ba the. Thu 0.88 quanh (960,122): the con y 164-428. */
+    #f11-top { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 122px; }
+
+    #f11-title { left: 130px; top: 122px; height: 36px; line-height: 36px; font-size: 32px; font-weight: 700;
+      letter-spacing: .10em; text-transform: uppercase; color: #6b7280; white-space: nowrap; }
+
+    .f11-card { top: 170px; width: 520px; height: 300px; background: #ffffff; border: 2px solid #0a0a0a; border-radius: 10px;
+      box-sizing: border-box; }
+    #f11-c1 { left: 130px; }
+    #f11-c2 { left: 700px; }
+    #f11-c3 { left: 1270px; }
+
+    .f11-badge { position: absolute; left: 30px; top: 30px; width: 64px; height: 64px; border: 2px solid #0a0a0a; border-radius: 50%;
+      box-sizing: border-box; text-align: center; line-height: 60px; font-size: 36px; font-weight: 700; background: #ffffff; }
+    .f11-badge-on { position: absolute; left: 30px; top: 30px; width: 64px; height: 64px; border: 2px solid #2563eb; border-radius: 50%;
+      box-sizing: border-box; text-align: center; line-height: 60px; font-size: 36px; font-weight: 700; background: #dbe6fd; color: #2563eb; }
+    .f11-check { position: absolute; right: 30px; top: 36px; width: 52px; height: 52px; overflow: visible; }
+    .f11-label { position: absolute; left: 30px; top: 118px; width: 460px; font-size: 38px; font-weight: 800; line-height: 1.14;
+      color: #0A1532; }
+    .f11-chip { position: absolute; left: 30px; top: 220px; height: 50px; line-height: 46px; padding: 0 16px; box-sizing: border-box;
+      border: 2px solid #0a0a0a; border-radius: 8px; background: #ffffff; font-size: 30px; font-weight: 600; white-space: nowrap; }
+    .f11-ph { position: absolute; background: #d6d6d1; border-radius: 12px; }
+
+    /* Dai duoi: so ~402 */
+    .f11-ghost { position: absolute; background: #d6d6d1; border-radius: 14px; }
+    #f11-num { left: 200px; top: 520px; height: 200px; line-height: 200px; font-size: 200px; font-weight: 700; color: #0A1532;
+      white-space: nowrap; transform-origin: 0% 50%; }
+    #f11-tilde { display: inline-block; color: #4b5563; transform-origin: 50% 60%; }
+    #f11-unit { left: 704px; top: 636px; height: 72px; line-height: 72px; font-size: 64px; font-weight: 700; color: #0a0a0a; white-space: nowrap; }
+    #f11-box { left: 170px; top: 510px; width: 750px; height: 220px; overflow: visible; }
+
+    #f11-est { left: 200px; top: 772px; height: 56px; padding: 0 22px 0 8px; box-sizing: border-box; border: 2px solid #4b5563;
+      border-radius: 28px; background: #ffffff; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+    #f11-q { width: 38px; height: 38px; border-radius: 50%; background: #4b5563; color: #ffffff; text-align: center; line-height: 38px;
+      font-size: 28px; font-weight: 800; display: inline-block; }
+    #f11-estlbl { font-size: 30px; font-weight: 700; color: #4b5563; }
+
+    #f11-link { left: 940px; top: 618px; width: 100px; height: 40px; overflow: visible; }
+    #f11-next { left: 1060px; top: 548px; height: 34px; line-height: 34px; font-size: 28px; font-weight: 700; letter-spacing: .10em;
+      text-transform: uppercase; color: #6b7280; white-space: nowrap; }
+    #f11-ch4 { left: 1060px; top: 596px; height: 84px; line-height: 80px; padding: 0 30px; box-sizing: border-box; border: 2px solid #0a0a0a;
+      border-radius: 10px; background: #ffffff; font-size: 36px; font-weight: 800; color: #0A1532; white-space: nowrap; }
+  </style>
+
+  <div id="f11-ground" class="f11-bg clip" data-start="0" data-duration="14.08" data-track-index="0"></div>
+
+  <div id="f11-stage">
+    <div id="f11-top">
+      <div id="f11-title" class="f11-abs">Ba bước kiểm</div>
+
+      <div id="f11-c1" class="f11-abs f11-card">
+        <div class="f11-badge f11-mono">1</div>
+        <div id="f11-b1" class="f11-badge-on f11-mono">1</div>
+        <svg id="f11-k1" class="f11-check" width="52" height="52" viewBox="0 0 24 24"><path id="f11-kp1" d="M4 12.5l5 5L20 6.5" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
+        <div id="f11-p1a" class="f11-ph" style="left:30px; top:132px; width:330px; height:26px;"></div>
+        <div id="f11-p1b" class="f11-ph" style="left:30px; top:232px; width:200px; height:26px;"></div>
+        <div id="f11-l1" class="f11-label">Giao việc rõ ràng</div>
+        <div id="f11-s1" class="f11-chip f11-mono">Claude Code</div>
+      </div>
+
+      <div id="f11-c2" class="f11-abs f11-card">
+        <div class="f11-badge f11-mono">2</div>
+        <div id="f11-b2" class="f11-badge-on f11-mono">2</div>
+        <svg id="f11-k2" class="f11-check" width="52" height="52" viewBox="0 0 24 24"><path id="f11-kp2" d="M4 12.5l5 5L20 6.5" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
+        <div id="f11-p2a" class="f11-ph" style="left:30px; top:132px; width:300px; height:26px;"></div>
+        <div id="f11-p2b" class="f11-ph" style="left:30px; top:232px; width:250px; height:26px;"></div>
+        <div id="f11-l2" class="f11-label">Mở file đọc lại</div>
+        <div id="f11-s2" class="f11-chip f11-mono">chinh-sach.md</div>
+      </div>
+
+      <div id="f11-c3" class="f11-abs f11-card">
+        <div class="f11-badge f11-mono">3</div>
+        <div id="f11-b3" class="f11-badge-on f11-mono">3</div>
+        <svg id="f11-k3" class="f11-check" width="52" height="52" viewBox="0 0 24 24"><path id="f11-kp3" d="M4 12.5l5 5L20 6.5" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
+        <div id="f11-p3a" class="f11-ph" style="left:30px; top:132px; width:400px; height:26px;"></div>
+        <div id="f11-p3b" class="f11-ph" style="left:30px; top:232px; width:230px; height:26px;"></div>
+        <div id="f11-l3" class="f11-label">Tự chạy lại để thấy số</div>
+        <div id="f11-s3" class="f11-chip f11-mono">dem_token.py</div>
+      </div>
+    </div>
+
+    <!-- vo dai duoi, mo cho toi luot -->
+    <div id="f11-g1" class="f11-ghost" style="left:200px; top:590px; width:480px; height:60px;"></div>
+    <div id="f11-g2" class="f11-ghost" style="left:704px; top:654px; width:190px; height:36px;"></div>
+    <div id="f11-g3" class="f11-ghost" style="left:200px; top:772px; width:260px; height:56px; border-radius:28px;"></div>
+    <div id="f11-g4" class="f11-ghost" style="left:1060px; top:596px; width:650px; height:84px; border-radius:10px;"></div>
+
+    <div id="f11-num" class="f11-abs f11-mono"><span id="f11-tilde">~</span>402</div>
+    <div id="f11-unit" class="f11-abs f11-mono">token</div>
+    <svg id="f11-box" class="f11-abs" width="750" height="220" viewBox="0 0 750 220">
+      <rect id="f11-boxr" x="2" y="2" width="746" height="216" rx="14" ry="14" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="18 12" stroke-dashoffset="0"/>
+    </svg>
+
+    <div id="f11-est" class="f11-abs"><span id="f11-q">?</span><span id="f11-estlbl">ước lượng</span></div>
+
+    <svg id="f11-link" class="f11-abs" width="100" height="40" viewBox="0 0 100 40">
+      <path id="f11-linkp" d="M4 20 H88 M76 9 L90 20 L76 31" fill="none" stroke="#0a0a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+    </svg>
+    <div id="f11-next" class="f11-abs">Tiếp theo</div>
+    <div id="f11-ch4" class="f11-abs">Chương 4 · đếm bằng công cụ thật</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      var D = 14.08;
+      var E = "expo.out";
+      var P = "power3.out";
+      var tl = gsap.timeline({ paused: true });
+
+      // trang thai dau: ruot chua toi luot an
+      gsap.set(["#f11-b1", "#f11-b2", "#f11-b3", "#f11-l1", "#f11-l2", "#f11-l3", "#f11-s1", "#f11-s2", "#f11-s3",
+              "#f11-num", "#f11-unit", "#f11-box", "#f11-est", "#f11-next", "#f11-ch4"], { opacity: 0 });
+
+      // Scene 1 (0-2.7): vo ba the mo 35%, so 1 2 3, tieu de nho
+      tl.fromTo(["#f11-c1", "#f11-c2", "#f11-c3"], { opacity: 0, y: 24 }, { opacity: 0.35, y: 0, duration: 0.6, ease: E, stagger: 0.08 }, 0.12);
+      tl.fromTo("#f11-title", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.5, ease: E }, 0.5);
+      tl.fromTo([".f11-ghost"], { opacity: 0 }, { opacity: 0.55, duration: 0.6, ease: E, stagger: 0.05 }, 0.7);
+      tl.fromTo(".f11-badge", { scale: 0.7 }, { scale: 1, duration: 0.45, ease: "back.out(1.6)", stagger: 0.3 }, 1.2);
+
+      // Scene 2 (2.7-7.2): moi the sang dung moc loi doc
+      function light(n, t) {
+        var c = "#f11-c" + n;
+        tl.to(c, { opacity: 1, duration: 0.35, ease: E }, t);
+        tl.to(c, { y: -8, duration: 0.4, ease: P }, t);
+        tl.fromTo("#f11-b" + n, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, t);
+        tl.to(["#f11-p" + n + "a", "#f11-p" + n + "b"], { opacity: 0, duration: 0.25, ease: P }, t);
+        tl.fromTo("#f11-l" + n, { opacity: 1, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", duration: 0.6, ease: P }, t + 0.05);
+        tl.fromTo("#f11-kp" + n, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.45, ease: P }, t + 0.25);
+        tl.fromTo("#f11-s" + n, { opacity: 0, scale: 0.7, transformOrigin: "0% 50%" }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, t + 0.4);
+      }
+      light(1, 2.78);
+      light(2, 4.17);
+      light(3, 5.66);
+
+      // Scene 3 (7.2-10.6): ba the thu nho len tren, so ~402 o dai duoi, chip uoc luong
+      tl.to("#f11-top", { scale: 0.88, duration: 0.7, ease: E }, 7.2);
+      tl.to(["#f11-g1", "#f11-g2"], { opacity: 0, duration: 0.25, ease: P }, 7.56);
+      tl.fromTo("#f11-num", { opacity: 0, scale: 0.8, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.8, ease: E }, 7.56);
+      tl.fromTo("#f11-unit", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: E }, 8.2);
+      tl.fromTo("#f11-tilde", { scale: 1 }, { scale: 1.25, duration: 0.3, ease: P }, 9.0);
+      tl.to("#f11-tilde", { scale: 1, duration: 0.4, ease: P }, 9.3);
+      tl.to("#f11-g3", { opacity: 0, duration: 0.25, ease: P }, 9.96);
+      tl.fromTo("#f11-est", { opacity: 0, scale: 0.6, transformOrigin: "0% 50%" }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 9.96);
+      tl.fromTo("#f11-q", { rotation: -20 }, { rotation: 0, duration: 0.6, ease: "back.out(1.6)" }, 10.1);
+
+      // Scene 4 (10.6-14.08): chip chuong 4 truot vao, vien net dut quanh 402, camera day 3%
+      tl.to("#f11-g4", { opacity: 0, duration: 0.25, ease: P }, 10.82);
+      tl.fromTo("#f11-ch4", { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: 0.6, ease: E }, 10.82);
+      tl.fromTo("#f11-next", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.45, ease: E }, 11.0);
+      tl.fromTo("#f11-linkp", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: P }, 11.0);
+      tl.fromTo("#f11-box", { opacity: 0, scale: 1.05, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.5, ease: E }, 12.67);
+      tl.fromTo("#f11-boxr", { strokeDashoffset: 0 }, { strokeDashoffset: -60, duration: D - 12.67, ease: "none" }, 12.67);
+
+      // luoi troi suot khung + camera day
+      tl.fromTo(".f11-bg", { x: 0, y: 0 }, { x: -26, y: -26, duration: D, ease: "none" }, 0);
+      tl.fromTo("#f11-stage", { scale: 1 }, { scale: 1.03, duration: D - 10.6, ease: "power1.inOut" }, 10.6);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["11-ba-buoc"] = tl;
+    })();
+  </script>
+</div>
+</template>

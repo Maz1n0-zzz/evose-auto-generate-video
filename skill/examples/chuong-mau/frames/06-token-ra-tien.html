@@ -1,0 +1,238 @@
+<template>
+<div id="root" data-composition-id="06-token-ra-tien" data-width="1920" data-height="1080" data-duration="17.036">
+  <style>
+    @font-face { font-family: "Hanken Grotesk"; src: url("assets/fonts/HankenGrotesk-VF.ttf") format("truetype"); font-weight: 100 900; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf") format("truetype"); font-weight: 100 599; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 600 900; }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      font-family: "Hanken Grotesk", sans-serif; color: #0a0a0a; }
+    .f06-bg { position: absolute; inset: -60px; background-color: #f2f2f0;
+      background-image: radial-gradient(circle, #d6d6d1 1.35px, transparent 1.35px); background-size: 26px 26px; }
+    .f06-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+    .f06-abs { position: absolute; box-sizing: border-box; }
+    .f06-mono { font-family: "JetBrains Mono", monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+    .f06-label { font-size: 28px; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; white-space: nowrap; }
+    .f06-ph { position: absolute; height: 16px; border-radius: 8px; background: #d6d6d1; opacity: 0.7; }
+
+    /* dong ho token (trai) */
+    #f06-meter { left: 156px; top: 136px; width: 700px; height: 430px; background: #ffffff; border: 2px solid #0a0a0a; border-radius: 10px; }
+    #f06-mtitle { left: 188px; top: 160px; height: 40px; line-height: 40px; color: #0A1532; }
+    #f06-file { left: 597px; top: 156px; width: 227px; height: 46px; line-height: 42px; padding: 0 12px; font-size: 26px; font-weight: 600;
+      background: #ffffff; border: 2px solid #0a0a0a; border-radius: 8px; white-space: nowrap; transform-origin: 113px 23px; }
+    #f06-fold { position: absolute; right: -2px; top: -2px; width: 0; height: 0; border-top: 14px solid #f2f2f0; border-left: 14px solid #0a0a0a; }
+    #f06-win { left: 188px; top: 222px; width: 636px; height: 176px; background: #0A1532; border-radius: 8px; }
+    #f06-winlbl { left: 212px; top: 236px; font-size: 28px; font-weight: 700; color: #dbe6fd; white-space: nowrap; }
+    #f06-digits { left: 300px; top: 262px; width: 500px; height: 120px; line-height: 120px; text-align: right; font-size: 120px; font-weight: 700;
+      color: #ffffff; font-variant-numeric: tabular-nums; transform-origin: 500px 60px; white-space: nowrap; }
+    .f06-row { left: 188px; width: 636px; height: 56px; }
+    .f06-rowlbl { position: absolute; left: 0; top: 0; line-height: 56px; font-size: 28px; font-weight: 700; color: #4b5563; white-space: nowrap; }
+    .f06-rowval { position: absolute; right: 0; top: 0; line-height: 56px; font-size: 44px; font-weight: 700; text-align: right; white-space: nowrap;
+      font-variant-numeric: tabular-nums; }
+    #f06-row2 { top: 418px; }
+    #f06-sep { left: 188px; top: 484px; width: 636px; height: 2px; background: #d6d6d1; }
+    #f06-row3 { top: 494px; }
+    #f06-fare { color: #2563eb; transform-origin: 100% 50%; }
+
+    /* thanh so don gia (trai duoi) */
+    #f06-bars { left: 156px; top: 606px; width: 700px; height: 184px; }
+    #f06-btitle { left: 0; top: 0; height: 40px; line-height: 40px; font-size: 28px; font-weight: 700; color: #4b5563; white-space: nowrap; }
+    .f06-brow { left: 0; width: 700px; height: 44px; }
+    #f06-brow1 { top: 56px; }
+    #f06-brow2 { top: 124px; }
+    .f06-bname { position: absolute; left: 0; top: 0; width: 70px; line-height: 44px; font-size: 28px; font-weight: 700; white-space: nowrap; }
+    .f06-bval { position: absolute; left: 80px; top: 0; width: 100px; line-height: 44px; font-size: 28px; font-weight: 700; white-space: nowrap; transform-origin: 0 50%; }
+    .f06-track { position: absolute; left: 190px; top: 6px; width: 470px; height: 32px; border-radius: 6px; border: 2px dashed #d6d6d1; box-sizing: border-box; }
+    .f06-fill { position: absolute; left: 190px; top: 6px; height: 32px; border-radius: 6px; transform-origin: 0 50%; }
+    #f06-fill1 { width: 94px; background: #0A1532; }
+    #f06-fill2 { width: 470px; background: #2563eb; }
+    #f06-x5 { left: 344px; top: 48px; height: 60px; line-height: 60px; font-size: 48px; font-weight: 700; color: #2563eb; white-space: nowrap; transform-origin: 0 50%; }
+    #f06-note { left: 156px; top: 806px; width: 700px; height: 36px; line-height: 36px; font-size: 28px; font-weight: 500; color: #6b7280;
+      white-space: nowrap; letter-spacing: -0.01em; }
+
+    /* day tinh (phai) */
+    #f06-card { left: 900px; top: 136px; width: 864px; height: 712px; background: #ffffff; border: 2px solid #0a0a0a; border-radius: 10px; }
+    #f06-chip { left: 936px; top: 164px; height: 46px; line-height: 42px; padding: 0 16px; font-size: 26px; font-weight: 600; letter-spacing: 0.02em;
+      background: #ffffff; border: 2px solid #0a0a0a; border-radius: 8px; white-space: nowrap; transform-origin: 0 50%; }
+    .f06-price { left: 936px; width: 792px; height: 40px; line-height: 40px; font-size: 30px; color: #4b5563; white-space: nowrap; padding-left: 10px; border-radius: 6px; }
+    #f06-p1 { top: 230px; }
+    #f06-p2 { top: 274px; }
+    #f06-div { left: 936px; top: 332px; width: 792px; height: 2px; background: #d6d6d1; }
+    .f06-line { left: 936px; width: 792px; height: 48px; line-height: 48px; font-size: 34px; font-weight: 700; white-space: nowrap; }
+    .f06-line .f06-mul { position: absolute; right: 10px; top: 0; font-weight: 400; color: #4b5563; }
+    #f06-l1 { top: 352px; }
+    #f06-l2 { top: 410px; }
+    #f06-sum { left: 936px; top: 472px; width: 792px; height: 2px; background: #0a0a0a; transform-origin: 0 50%; }
+    #f06-l3 { left: 936px; top: 490px; width: 792px; height: 70px; line-height: 70px; padding-left: 20px; font-size: 34px; font-weight: 700;
+      white-space: nowrap; background: #dbe6fd; border-radius: 10px; transform-origin: 0 50%; }
+    #f06-l3 .f06-dim { font-weight: 400; color: #4b5563; }
+    #f06-ring { left: 930px; top: 484px; width: 804px; height: 82px; overflow: visible; }
+    #f06-l4 { top: 590px; }
+    #f06-big { left: 936px; top: 644px; height: 120px; line-height: 120px; font-size: 120px; font-weight: 700; color: #2563eb; white-space: nowrap;
+      transform-origin: 0 50%; }
+    #f06-sub { left: 944px; top: 774px; height: 44px; line-height: 44px; font-size: 32px; color: #4b5563; white-space: nowrap; }
+  </style>
+
+  <div id="f06-ground" class="f06-bg clip" data-start="0" data-duration="17.036" data-track-index="0"></div>
+
+  <div id="f06-stage" class="f06-stage">
+    <!-- dong ho token -->
+    <div id="f06-meter" class="f06-abs"></div>
+    <div id="f06-mtitle" class="f06-abs f06-label">Đồng hồ token</div>
+    <div id="f06-file" class="f06-abs f06-mono">chinh-sach.md<span id="f06-fold"></span></div>
+    <div id="f06-win" class="f06-abs"></div>
+    <div id="f06-winlbl" class="f06-abs">đọc vào</div>
+    <div id="f06-digits" class="f06-abs f06-mono">0</div>
+    <div id="f06-row2" class="f06-abs f06-row">
+      <div id="f06-r2lbl" class="f06-rowlbl">trả lời</div>
+      <div id="f06-r2val" class="f06-rowval f06-mono">—</div>
+    </div>
+    <div id="f06-sep" class="f06-abs"></div>
+    <div id="f06-row3" class="f06-abs f06-row">
+      <div id="f06-r3lbl" class="f06-rowlbl">cước 1 lượt</div>
+      <div id="f06-fare" class="f06-rowval f06-mono">—</div>
+    </div>
+
+    <!-- so don gia -->
+    <div id="f06-bars" class="f06-abs">
+      <div id="f06-btitle" class="f06-abs">đơn giá / 1 triệu token</div>
+      <div id="f06-brow1" class="f06-abs f06-brow">
+        <div class="f06-bname">vào</div>
+        <div id="f06-bv1" class="f06-bval f06-mono">$3.0</div>
+        <div class="f06-track"></div>
+        <div id="f06-fill1" class="f06-fill"></div>
+      </div>
+      <div id="f06-brow2" class="f06-abs f06-brow">
+        <div class="f06-bname">ra</div>
+        <div id="f06-bv2" class="f06-bval f06-mono">$15.0</div>
+        <div class="f06-track"></div>
+        <div id="f06-fill2" class="f06-fill"></div>
+      </div>
+      <div id="f06-x5" class="f06-abs f06-mono">×5</div>
+    </div>
+    <div id="f06-note" class="f06-abs">số liệu chỉ là ước lượng, không phải bảng giá thật</div>
+
+    <!-- day tinh -->
+    <div id="f06-card" class="f06-abs"></div>
+    <div id="f06-ph-p1" class="f06-ph" style="left:946px; top:242px; width:400px;"></div>
+    <div id="f06-ph-p2" class="f06-ph" style="left:946px; top:286px; width:430px;"></div>
+    <div id="f06-ph-l1" class="f06-ph" style="left:936px; top:368px; width:420px;"></div>
+    <div id="f06-ph-l2" class="f06-ph" style="left:936px; top:426px; width:470px;"></div>
+    <div id="f06-ph-l3" class="f06-ph" style="left:956px; top:517px; width:540px;"></div>
+    <div id="f06-ph-l4" class="f06-ph" style="left:936px; top:606px; width:260px;"></div>
+    <div id="f06-ph-big" class="f06-ph" style="left:936px; top:688px; width:380px; height:30px; border-radius:15px;"></div>
+    <div id="f06-ph-sub" class="f06-ph" style="left:944px; top:788px; width:240px;"></div>
+
+    <div id="f06-chip" class="f06-abs f06-mono">bảng giá giả định</div>
+    <div id="f06-p1" class="f06-abs f06-price f06-mono">$3.0 / 1 triệu token vào</div>
+    <div id="f06-p2" class="f06-abs f06-price f06-mono">$15.0 / 1 triệu token ra</div>
+    <div id="f06-div" class="f06-abs"></div>
+    <div id="f06-l1" class="f06-abs f06-line f06-mono">402 token vào<span class="f06-mul">× $3.0/1M</span></div>
+    <div id="f06-l2" class="f06-abs f06-line f06-mono">300 token trả lời<span class="f06-mul">× $15.0/1M</span></div>
+    <div id="f06-sum" class="f06-abs"></div>
+    <div id="f06-l3" class="f06-abs f06-mono">1 lượt ≈ $0.00571 <span class="f06-dim">(~143đ)</span></div>
+    <svg id="f06-ring" class="f06-abs" viewBox="0 0 804 82" width="804" height="82">
+      <rect id="f06-ringpath" x="2" y="2" width="800" height="78" rx="14" ry="14" fill="none" stroke="#2563eb" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+    </svg>
+    <div id="f06-l4" class="f06-abs f06-line f06-mono">× 1.000 lượt</div>
+    <div id="f06-big" class="f06-abs f06-mono">≈ $5.71</div>
+    <div id="f06-sub" class="f06-abs f06-mono">(~142,650đ)</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      var D = 16.536;
+      var E = "expo.out";
+      var tl = gsap.timeline({ paused: true });
+
+      function lineIn(sel, t) {
+        tl.fromTo(sel, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.5, ease: E }, t);
+      }
+      function phOut(sel, t) {
+        tl.to(sel, { opacity: 0, duration: 0.25, ease: "power3.out" }, t);
+      }
+      function chipPop(sel, t) {
+        tl.fromTo(sel, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, t);
+      }
+
+      // trang thai dau: cac dong chua toi luot an, vo mo
+      tl.set(["#f06-chip", "#f06-p1", "#f06-p2", "#f06-l1", "#f06-l2", "#f06-l3", "#f06-l4", "#f06-big", "#f06-sub", "#f06-x5", "#f06-note"], { opacity: 0 }, 0);
+      tl.set(["#f06-r2lbl", "#f06-r2val", "#f06-r3lbl", "#f06-fare"], { opacity: 0.35 }, 0);
+      tl.set(["#f06-bv1", "#f06-bv2"], { opacity: 0 }, 0);
+      tl.set(["#f06-fill1", "#f06-fill2", "#f06-sum"], { scaleX: 0 }, 0);
+
+      // Scene 1 (0-3.9): vo dong ho + the day tinh, chip bang gia, hai don gia
+      tl.fromTo(["#f06-meter", "#f06-mtitle", "#f06-file", "#f06-win", "#f06-winlbl", "#f06-digits", "#f06-row2", "#f06-sep", "#f06-row3"],
+        { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: E, stagger: 0.03 }, 0.12);
+      tl.fromTo("#f06-bars", { opacity: 0, y: 20 }, { opacity: 0.35, y: 0, duration: 0.6, ease: E }, 0.4);
+      tl.fromTo(["#f06-card", ".f06-ph"], { opacity: 0, y: 20 }, { opacity: function (i) { return i === 0 ? 1 : 0.7; }, y: 0, duration: 0.6, ease: E, stagger: 0.03 }, 0.3);
+      tl.fromTo("#f06-digits", { scale: 0.85 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 0.9);
+      chipPop("#f06-chip", 1.56);
+      phOut("#f06-ph-p1", 2.2); lineIn("#f06-p1", 2.2);
+      phOut("#f06-ph-p2", 2.9); lineIn("#f06-p2", 2.9);
+
+      // Scene 2 (4.0-10.5): dem 0 -> 402, dong 402, dong 300, ket qua 1 luot
+      tl.to("#f06-file", { opacity: 0.35, scale: 0.9, duration: 0.5, ease: E }, 4.96);
+      var c1 = [0, 64, 140, 212, 275, 326, 366, 392, 402];
+      for (var i = 0; i < c1.length; i++) {
+        tl.set("#f06-digits", { textContent: String(c1[i]) }, 4.96 + i * (0.74 / (c1.length - 1)));
+      }
+      tl.set("#f06-digits", { scale: 0.8 }, 4.96);
+      tl.to("#f06-digits", { scale: 1, duration: 0.74, ease: E }, 4.96);
+      phOut("#f06-ph-l1", 5.0); lineIn("#f06-l1", 5.0);
+      tl.fromTo("#f06-p1", { backgroundColor: "rgba(219,230,253,0)", color: "#4b5563" }, { backgroundColor: "rgba(219,230,253,1)", color: "#0a0a0a", duration: 0.35, ease: E }, 6.2);
+
+      phOut("#f06-ph-l2", 7.16); lineIn("#f06-l2", 7.16);
+      tl.to(["#f06-r2lbl", "#f06-r2val"], { opacity: 1, duration: 0.3, ease: E }, 7.16);
+      var c2 = [0, 90, 170, 235, 280, 300];
+      for (var j = 0; j < c2.length; j++) {
+        tl.set("#f06-r2val", { textContent: String(c2[j]) }, 7.2 + j * (0.55 / (c2.length - 1)));
+      }
+      tl.fromTo("#f06-r2val", { scale: 0.85, transformOrigin: "100% 50%" }, { scale: 1, duration: 0.55, ease: E }, 7.2);
+      tl.fromTo("#f06-p2", { backgroundColor: "rgba(219,230,253,0)", color: "#4b5563" }, { backgroundColor: "rgba(219,230,253,1)", color: "#0a0a0a", duration: 0.35, ease: E }, 7.6);
+
+      tl.to("#f06-sum", { scaleX: 1, duration: 0.3, ease: E }, 8.3);
+      phOut("#f06-ph-l3", 8.54);
+      tl.fromTo("#f06-l3", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.5, ease: E }, 8.54);
+      tl.fromTo("#f06-ringpath", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: "power3.out" }, 8.7);
+      tl.to("#f06-r3lbl", { opacity: 1, duration: 0.3, ease: E }, 9.0);
+      tl.set("#f06-fare", { textContent: "~143đ" }, 9.0);
+      tl.set("#f06-fare", { scale: 0.8 }, 9.0);
+      tl.to("#f06-fare", { opacity: 1, scale: 1, duration: 0.45, ease: E }, 9.0);
+
+      // Scene 3 (10.5-12.8): x 1.000 luot, ket qua lon
+      phOut("#f06-ph-l4", 10.4); lineIn("#f06-l4", 10.4);
+      phOut("#f06-ph-big", 11.62);
+      tl.fromTo("#f06-big", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.6, ease: E }, 11.62);
+      phOut("#f06-ph-sub", 12.05); lineIn("#f06-sub", 12.05);
+
+      // Scene 4 (12.8-16.59): hai thanh so don gia, x5, dong luu y, camera day 3%
+      tl.to("#f06-bars", { opacity: 1, duration: 0.35, ease: E }, 12.8);
+      tl.to("#f06-fill1", { scaleX: 1, duration: 0.5, ease: E }, 13.0);
+      tl.fromTo("#f06-bv1", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4, ease: E }, 13.0);
+      tl.to("#f06-fill2", { scaleX: 1, duration: 1.1, ease: E }, 13.5);
+      tl.fromTo("#f06-bv2", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4, ease: E }, 14.7);
+      tl.fromTo("#f06-x5", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 15.2);
+      tl.fromTo("#f06-note", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 15.7);
+
+      // luoi troi suot khung + camera day
+      tl.fromTo(".f06-bg", { x: 0, y: 0 }, { x: -26, y: -26, duration: D, ease: "none" }, 0);
+      tl.fromTo("#f06-stage", { scale: 1 }, { scale: 1.03, duration: D - 12.8, ease: "power1.inOut" }, 12.8);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["06-token-ra-tien"] = tl;
+    })();
+  </script>
+</div>
+</template>

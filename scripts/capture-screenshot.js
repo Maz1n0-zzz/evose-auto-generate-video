@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * capture-screenshot.js — Evose brand kit v5.2 (smart-crop for news mode)
+ * capture-screenshot.js — chụp trang web, smart-crop cho chế độ news
  *
- * Chụp 1 URL (bài báo / GitHub repo) thành PNG để nhúng vào evose-screenshot.
+ * Chụp 1 URL (bài báo / GitHub repo) thành PNG để nhúng vào khung video.
  *
  * DÙNG:
  *   node scripts/capture-screenshot.js --url "https://..." --out ./assets/shot.png [--mode auto|news|full|github] [--width 480]

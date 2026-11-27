@@ -2,7 +2,7 @@
  * Soát bản xuất bằng `raea check`.
  *
  * Engine raea cài riêng ở ~/.raea, không phải dependency của repo này. Máy nào chưa cài thì
- * pipeline vẫn chạy bình thường, chỉ bỏ qua bước soát. Xem ~/.claude/skills/evose-render-gpu/.
+ * pipeline vẫn chạy bình thường, chỉ bỏ qua bước soát. Đây là bước tuỳ chọn.
  *
  * `raea check` thoát mã 1 khi tìm thấy lỗi, nên không dùng được `run()` của lib.ts: nó sẽ ném
  * và giết cả pipeline ngay ở một lỗi P3. Ở đây tự gọi spawn và đọc mã thoát.

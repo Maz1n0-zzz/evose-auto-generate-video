@@ -86,7 +86,7 @@ describe("regroupCaptions edge cases", () => {
   });
 
   it("keeps a word longer than the line budget whole, in its own group", () => {
-    const long = "https://evose.ai/tao-tro-ly-ai-cua-rieng-ban";
+    const long = "https://example.com/tao-tro-ly-ai-cua-rieng-ban";
     const gs = texts(regroupCaptions(words(`Truy cập ${long} ngay hôm nay`)));
     expect(gs).toContain(long);
     expect(gs.join(" ")).toBe(`Truy cập ${long} ngay hôm nay`);

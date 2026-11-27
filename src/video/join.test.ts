@@ -14,6 +14,7 @@ import {
   parseProbe,
   youtubeChapterWarnings,
   type MediaInfo,
+  descriptionTxt,
 } from "./join.js";
 
 const info = (over: Partial<MediaInfo> = {}): MediaInfo => ({
@@ -218,5 +219,20 @@ describe("resolveJoinPaths", () => {
     const r = resolveJoinPaths(parseJoinArgs(["/a/ep", "/a/c1"]), "/work");
     expect(r.episode).toBe("/a/ep");
     expect("music" in r).toBe(false);
+  });
+});
+
+describe("descriptionTxt", () => {
+  const ch = "00:00 Mở\n01:30 Khái niệm\n";
+  test("không có brand thì giữ nguyên mốc chương", () => {
+    expect(descriptionTxt(ch, null)).toBe(ch);
+  });
+  test("có brand thì thêm dòng ghi công và tên kênh sau một dòng trống", () => {
+    expect(descriptionTxt(ch, { channelName: "Kênh A", credit: "Tư liệu: X, giấy phép MIT" })).toBe(
+      "00:00 Mở\n01:30 Khái niệm\n\nTư liệu: X, giấy phép MIT\nKênh: Kênh A\n",
+    );
+  });
+  test("ghi công rỗng thì chỉ thêm tên kênh", () => {
+    expect(descriptionTxt(ch, { channelName: "Kênh A", credit: "  " })).toBe("00:00 Mở\n01:30 Khái niệm\n\nKênh: Kênh A\n");
   });
 });

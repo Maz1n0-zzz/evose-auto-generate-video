@@ -53,8 +53,8 @@ export function parseCues(field: string): { name: string; at: number }[] {
     });
 }
 
-/** Bộ font mặc định (Evose). Brand khác truyền bộ của mình qua tham số `faces`. */
-export const EVOSE_FONT_FACES = [
+/** Bộ font mặc định (Hanken Grotesk + JetBrains Mono). Brand khác truyền bộ của mình qua tham số `faces`. */
+export const DEFAULT_FONT_FACES = [
   '@font-face { font-family: "Hanken Grotesk"; src: url("assets/fonts/HankenGrotesk-VF.ttf") format("truetype"); font-weight: 100 900; }',
   '@font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf") format("truetype"); font-weight: 100 599; }',
   '@font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 600 900; }',
@@ -65,10 +65,10 @@ export const EVOSE_FONT_FACES = [
  *
  * `faces` là bộ @font-face của thương hiệu đang dùng. Thư mục video có `brand/fonts.css`
  * (do `npm run video:brand` sinh ra từ rules.md) thì build.ts truyền file đó vào. Không có
- * thì về bộ Evose. Trước đây hằng số này cứng trong code, nên mọi khung của brand khác
- * bị thay font Evose ngay trước khi render, kể cả khi brand đã khai đúng font của mình.
+ * thì về bộ mặc định. Trước đây hằng số này cứng trong code, nên mọi khung của brand khác
+ * bị thay font mặc định ngay trước khi render, kể cả khi brand đã khai đúng font của mình.
  */
-export function normalizeFonts(html: string, faces: string = EVOSE_FONT_FACES): string {
+export function normalizeFonts(html: string, faces: string = DEFAULT_FONT_FACES): string {
   let out = html.replace(/@import\s+url\([^)]*fonts\.googleapis[^)]*\)\s*;?/g, "");
   out = out.replace(/<link[^>]*fonts\.googleapis[^>]*>/g, "");
   const blocks = out.match(/@font-face\s*\{[^}]*\}/g) ?? [];

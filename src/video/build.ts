@@ -4,9 +4,9 @@
  *
  * Phần máy làm sau khi các khung đã dựng xong:
  *   1. Kiểm khung: còn chỗ điền `__X__`, font tải từ mạng → sửa hoặc dừng.
- *   2. Phụ đề (captions.mjs), tách lại cụm theo tiếng Việt, kéo dải phụ đề lên trên footer Evose.
+ *   2. Phụ đề (captions.mjs), tách lại cụm theo tiếng Việt, kéo dải phụ đề lên trên footer của lớp phủ.
  *   3. Ghép index.html, gắn chuyển cảnh, lint.
- *   4. Render → renders/video.mp4, phủ header/footer Evose → renders/final.mp4 (khổ dọc: dưới 50 MB).
+ *   4. Render → renders/video.mp4, phủ lớp logo của brand → renders/final.mp4 (khổ dọc: dưới 50 MB).
  *   5. Đo tỉ lệ hình đứng yên → renders/stillness.json, contact sheet → renders/contact-sheet.jpg.
  */
 
@@ -65,7 +65,7 @@ function regroupVietnamese(path: string): ReturnType<typeof regroupCaptions> {
  * Ngôn ngữ lời đọc, lấy từ frontmatter STORYBOARD.md (`lang: en`).
  *
  * Chỉ đọc trong khối `---` đầu file: một dòng `lang:` lẫn trong thân bài từng khớp
- * nhầm. Bỏ dấu nháy và chú thích đuôi. Mặc định tiếng Việt để video Evose cũ không
+ * nhầm. Bỏ dấu nháy và chú thích đuôi. Mặc định tiếng Việt để video cũ không
  * đổi hành vi, nhưng thư mục đã lắp brand thì BẮT BUỘC khai, vì đoán sai ngôn ngữ
  * nghĩa là tách cụm phụ đề bằng từ điển tiếng Việt cho lời tiếng Anh, âm thầm.
  */
@@ -101,8 +101,13 @@ async function main(): Promise<void> {
   const sbPath = join(dir, "STORYBOARD.md");
 
   // Lắp brand thì phải lắp đủ. Thiếu một mảnh mà vẫn render là ra video mang font
-  // hoặc logo Evose, và không ai nhìn log để biết.
+  // hoặc logo của bộ mặc định, và không ai nhìn log để biết.
   assertBrandComplete(dir);
+  const brandJson = join(dir, "brand", "brand.json");
+  if (existsSync(brandJson)) {
+    const b = readJsonFile(brandJson) as { name?: string; channelName?: string };
+    console.log(`· brand: ${b.name ?? "?"} (kênh ${b.channelName ?? "?"})`);
+  }
 
   // Bộ @font-face của thương hiệu. `npm run video:brand` sinh brand/fonts.css từ rules.md.
   // `|| undefined` để file rỗng rơi về bộ mặc định chứ không xoá sạch font của khung.
@@ -126,7 +131,7 @@ async function main(): Promise<void> {
     writeFileSync(p, html);
   }
   writeFileSync(sbPath, readFileSync(sbPath, "utf8").replace(/^(\s*[-*]\s+status\s*:\s*)(outline|built)\s*$/gim, "$1animated"));
-  console.log(`✓ ${files.length} khung: font chuẩn hoá (${fontFaces ? "brand/fonts.css" : "bộ Evose mặc định"}), không còn chỗ trống`);
+  console.log(`✓ ${files.length} khung: font chuẩn hoá (${fontFaces ? "brand/fonts.css" : "bộ mặc định"}), không còn chỗ trống`);
 
   // 2–3. Phụ đề, ghép, chuyển cảnh, lint
   await run("node", [join(S, "captions.mjs"), "build", "--storyboard", sbPath, "--audio-meta", join(dir, "audio_meta.json"), "--hyperframes", dir, "--out", join(dir, "caption_groups.json")], dir);

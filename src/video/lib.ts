@@ -2,8 +2,8 @@
  * Phần dùng chung cho quy trình làm video (một composition HyperFrames).
  *
  * Quy trình: Claude viết SCRIPT.md + STORYBOARD.md, các lệnh `npm run video:*`
- * lo phần máy làm (giọng, nhạc, SFX, ghép, render, phủ logo, đo). Xem
- * `.claude/skills/create-video/SKILL.md`.
+ * lo phần máy làm (giọng, nhạc, SFX, ghép, render, phủ logo, đo). Quy trình viết ở
+ * skill làm video của repo.
  */
 
 import { spawn } from "node:child_process";
@@ -15,23 +15,60 @@ import { z } from "zod";
 export const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 export const TEMPLATE_DIR = join(REPO_ROOT, "template");
 export const SFX_LIB_DIR = join(REPO_ROOT, "assets", "sfx");
-export const OVERLAY_PNG = join(REPO_ROOT, "evose-brand-kit", "overlays", "overlay-frame-light.png");
+/**
+ * Cấu hình mặc định của repo, `video.config.json` ở gốc. Chỉ dùng khi thư mục video CHƯA
+ * lắp brand: lớp phủ và luật khung rơi về đây. Bản đóng gói cho người khác để cả hai là
+ * `null`, nên chưa lắp brand thì dừng và nhắc chạy `video:brand`.
+ */
+export const RepoConfigSchema = z
+  .object({
+    defaultOverlay: z.string().min(1).nullable().default(null),
+    defaultRules: z.string().min(1).nullable().default(null),
+  })
+  .strict();
+export type RepoConfig = z.infer<typeof RepoConfigSchema>;
+
+export function readRepoConfig(root: string = REPO_ROOT): RepoConfig {
+  const p = join(root, "video.config.json");
+  if (!existsSync(p)) return { defaultOverlay: null, defaultRules: null };
+  const r = RepoConfigSchema.safeParse(readJsonFile(p));
+  if (!r.success) throw new Error(`${p}: sai định dạng — ${r.error.issues.map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`).join("; ")}`);
+  return r.data;
+}
+
+const NEED_BRAND = (dir: string) => `chưa lắp brand. Chạy: npm run video:brand -- <tên-brand> ${dir}`;
 
 /**
- * Overlay phủ lên video. Thư mục video có `brand/overlay.png` riêng thì dùng cái đó
- * (bộ nhận diện khách), không có thì về bộ Evose mặc định.
+ * Overlay phủ lên video. Thư mục video có `brand/overlay.png` riêng thì dùng cái đó,
+ * không có thì về lớp phủ mặc định khai trong `video.config.json`.
  */
-export function overlayPng(dir: string): string {
+export function overlayPng(dir: string, root: string = REPO_ROOT): string {
   const own = join(dir, "brand", "overlay.png");
-  return existsSync(own) ? own : OVERLAY_PNG;
+  if (existsSync(own)) return own;
+  const def = readRepoConfig(root).defaultOverlay;
+  if (!def) throw new Error(`${dir}: không có brand/overlay.png, ${NEED_BRAND(dir)}`);
+  const p = join(root, def);
+  if (!existsSync(p)) throw new Error(`video.config.json: defaultOverlay trỏ tới ${p} nhưng không có file`);
+  return p;
+}
+
+/** Luật khung cho worker. Thư mục đã lắp brand dùng `brand/rules.md`, chưa lắp thì về `defaultRules`. */
+export function frameRules(dir: string, root: string = REPO_ROOT): string {
+  const own = join(dir, "brand", "rules.md");
+  if (existsSync(own)) return readFileSync(own, "utf8");
+  const def = readRepoConfig(root).defaultRules;
+  if (!def) throw new Error(`${dir}: không có brand/rules.md, ${NEED_BRAND(dir)}`);
+  const p = join(root, def);
+  if (!existsSync(p)) throw new Error(`video.config.json: defaultRules trỏ tới ${p} nhưng không có file`);
+  return readFileSync(p, "utf8");
 }
 
 /**
  * Thư mục video đã lắp một bộ nhận diện riêng chưa.
  *
  * Mốc nhận biết là `brand/rules.md`, vì đó là file `packets.ts` bắt buộc phải có để
- * không rơi về luật Evose. Đã lắp brand thì các mảnh còn lại phải đủ — xem
- * `assertBrandComplete`. Chưa lắp thì mọi thứ về bộ Evose như cũ.
+ * không rơi về luật mặc định. Đã lắp brand thì các mảnh còn lại phải đủ — xem
+ * `assertBrandComplete`. Chưa lắp thì mọi thứ về bộ mặc định của `video.config.json`.
  */
 export function isBranded(dir: string): boolean {
   return existsSync(join(dir, "brand", "rules.md"));
@@ -41,14 +78,14 @@ export function isBranded(dir: string): boolean {
  * Lắp brand thì phải lắp đủ, không được thiếu nửa chừng.
  *
  * Thiếu một mảnh mà vẫn chạy tiếp là kiểu hỏng tệ nhất của pipeline này: video vẫn
- * render ra, vẫn có logo, nhưng font hoặc lớp phủ là của Evose. Không ai nhìn log,
+ * render ra, vẫn có logo, nhưng font hoặc lớp phủ là của bộ mặc định. Không ai nhìn log,
  * và lỗi chỉ lộ ra khi đã gửi cho khách. Nên dừng hẳn ở đây.
  */
 export function assertBrandComplete(dir: string): void {
   if (!isBranded(dir)) return;
   const need: [string, string][] = [
-    [join(dir, "brand", "fonts.css"), "bộ @font-face của brand (build.ts cần, nếu không khung bị áp font Evose)"],
-    [join(dir, "brand", "overlay.png"), "lớp phủ của brand (nếu không video bị phủ logo Evose)"],
+    [join(dir, "brand", "fonts.css"), "bộ @font-face của brand (build.ts cần, nếu không khung bị áp font mặc định)"],
+    [join(dir, "brand", "overlay.png"), "lớp phủ của brand (nếu không video bị phủ logo mặc định)"],
   ];
   const missing = need.filter(([f]) => !existsSync(f) || readFileSync(f).length === 0);
   if (missing.length) {
@@ -102,16 +139,20 @@ export function brandVoice(dir: string): BrandVoice | undefined {
 }
 
 /** Thư mục skill faceless-explainer của HyperFrames (cài bằng `npx hyperframes skills update faceless-explainer`). */
-export function facelessScriptsDir(): string {
-  const root = process.env.HF_SKILLS_DIR ?? join(homedir(), ".claude", "skills");
-  const dir = join(root, "faceless-explainer", "scripts");
-  if (!existsSync(dir)) {
+export function facelessScriptsDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  // `hyperframes skills` cài vào thư mục skill của từng công cụ AI có trên máy. Thử lần lượt.
+  const roots = env.HF_SKILLS_DIR
+    ? [env.HF_SKILLS_DIR]
+    : [join(home, ".agents", "skills"), join(home, ".claude", "skills"), join(home, ".codex", "skills"), join(home, ".cursor", "skills")];
+  const dirs = roots.map((r) => join(r, "faceless-explainer", "scripts"));
+  const found = dirs.find((d) => existsSync(d));
+  if (!found) {
     throw new Error(
-      `Không thấy skill faceless-explainer ở ${dir}. Chạy: npx hyperframes skills update faceless-explainer ` +
-        `(hoặc đặt HF_SKILLS_DIR trỏ tới thư mục skills).`,
+      `Không thấy skill faceless-explainer ở: ${dirs.join(", ")}. Chạy: npx hyperframes skills update faceless-explainer ` +
+        `(hoặc đặt HF_SKILLS_DIR trỏ tới thư mục chứa faceless-explainer).`,
     );
   }
-  return dir;
+  return found;
 }
 
 export interface TimedWord {
@@ -237,7 +278,7 @@ export function syncDurations(md: string, durByFrame: ReadonlyMap<number, number
   return { md: lines.join("\n"), updated: done.size };
 }
 
-/** Dải phụ đề của khổ DỌC 1080×1920: footer Evose phủ từ y 1690, phụ đề phải
+/** Dải phụ đề của khổ DỌC 1080×1920: footer của lớp phủ dọc phủ từ y 1690, phụ đề phải
  *  nằm trên nó, nên dải mỏng 150px đặt ở 1530 chứ không lấy mốc tự tính. */
 const CAPTION_BAND_PORTRAIT = { top: 1530, height: 150 };
 /** Phần chiều cao khung dành cho phụ đề, đúng bằng `CAPTION_BAND_FRACTION`
@@ -268,7 +309,7 @@ export function readFormat(sbPath: string): { w: number; h: number } {
  *  Trước đây hàm này là hai hằng số cứng 1530 và 150. Khung ngang 1080 cao thì
  *  1530 nằm DƯỚI mép dưới 450px, nên phụ đề biến mất hoàn toàn khỏi bản render
  *  mà không node nào báo đỏ. Đã dính thật ngày 22/10/2026 ở video hồ sơ Mazino.
- *  Khổ dọc 1080×1920 giữ nguyên cặp số đã duyệt, để ba bộ Evose, WTC và DecodeFX
+ *  Khổ dọc 1080×1920 giữ nguyên cặp số đã duyệt, để các bộ dọc đã có
  *  không đổi một pixel nào. */
 export function captionBandFor(h: number): { top: number; height: number } {
   if (h === 1920) return CAPTION_BAND_PORTRAIT;

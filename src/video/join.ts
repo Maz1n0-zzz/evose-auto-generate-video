@@ -2,7 +2,7 @@
 /**
  * `npm run video:join -- <thư mục tập> <chương 1> <chương 2> ... [cờ]` — nối chương thành một tập.
  *
- * Dùng cho series bài giảng dài (hồ sơ `brands/ai-engineer`). Mỗi chương là một lượt
+ * Dùng cho series bài giảng dài (bộ nhận diện khổ ngang 16:9). Mỗi chương là một lượt
  * `/create-video` riêng, đã có `renders/final.mp4`. Lệnh này:
  *
  *   1. Đo từng chương bằng ffprobe. Lệch khổ, fps, codec, tần số lấy mẫu hay số kênh
@@ -17,7 +17,8 @@
  *      lặp bằng crossfade 3 giây, vào 0,5 giây, tắt dần trong 2,5 giây đuôi. Chương dựng
  *      KHÔNG có nhạc riêng (đừng chạy video:music).
  *   4. Loudnorm hai lượt về −14 LUFS, đỉnh thật −2 dBTP (sau mã hoá AAC còn dưới −1,5).
- *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả lặng đệm và quãng nghỉ chèn thêm.
+ *   5. Ghi `chapters.txt` dạng mốc chương YouTube, tính cả lặng đệm và quãng nghỉ chèn thêm,
+ *      và `mo-ta.txt` = mốc chương + dòng ghi công trong brand.json của chương đầu.
  *   6. Mặc định tách thêm từng chương thành video riêng `chuong-NN-<slug>.mp4` (cùng nhạc,
  *      nhạc chạy lại từ đầu, cùng đuôi và cùng loudnorm), kèm `chuong.txt` liệt kê tên.
  *
@@ -109,6 +110,27 @@ export function chaptersTxt(titles: readonly string[], durations: readonly numbe
   }
   const offsets = chapterOffsets(durations);
   return titles.map((t, i) => `${formatTimestamp(offsets[i]!)} ${t}`).join("\n") + "\n";
+}
+
+/**
+ * Nội dung `mo-ta.txt`: mốc chương rồi dòng ghi công của brand, dán thẳng vào mô tả YouTube.
+ * Dòng ghi công lấy từ `brand/brand.json` (do `video:brand` ghi từ brand.config.json) của chương đầu.
+ */
+export function descriptionTxt(chapters: string, brand: { channelName?: string; credit?: string } | null): string {
+  const tail = [brand?.credit?.trim(), brand?.channelName ? `Kênh: ${brand.channelName}` : ""].filter(Boolean);
+  return tail.length ? `${chapters.trimEnd()}\n\n${tail.join("\n")}\n` : chapters;
+}
+
+/** Đọc `brand/brand.json` của một chương, không có hoặc hỏng thì trả null. */
+export function readChapterBrand(dir: string): { channelName?: string; credit?: string } | null {
+  const p = join(dir, "brand", "brand.json");
+  if (!existsSync(p)) return null;
+  try {
+    return JSON.parse(readFileSync(p, "utf8"));
+  } catch {
+    console.log(`  ⚠ ${p} hỏng, mô tả không có dòng ghi công`);
+    return null;
+  }
 }
 
 /** Những điều làm YouTube không bật mốc chương. Chỉ cảnh báo, không chặn. */
@@ -392,14 +414,16 @@ async function main(): Promise<void> {
   const total = await renderMix({ files, infos, chapters: audio, gap: SEAM_GAP_SEC, ...(music ? { music } : {}), out, cwd: episode });
 
   const titles = args.titles.length ? args.titles : chapters.map(chapterTitle);
-  writeFileSync(join(episode, "chapters.txt"), chaptersTxt(titles, planSegmentLengths(audio, SEAM_GAP_SEC, END_TAIL_SEC, SEAM_RELEASE_SEC)));
+  const chaptersText = chaptersTxt(titles, planSegmentLengths(audio, SEAM_GAP_SEC, END_TAIL_SEC, SEAM_RELEASE_SEC));
+  writeFileSync(join(episode, "chapters.txt"), chaptersText);
+  writeFileSync(join(episode, "mo-ta.txt"), descriptionTxt(chaptersText, readChapterBrand(chapters[0]!)));
 
   const outDur = (await probe(out, args.out)).duration;
   console.log(`✓ ${out}`);
   console.log(`  độ dài ${formatTimestamp(outDur)} (${outDur.toFixed(2)} giây), dự kiến ${total.toFixed(2)} giây (chương + ${SEAM_RELEASE_SEC} giây lặng đệm + ${SEAM_GAP_SEC} giây nghỉ mỗi mối nối + ${END_TAIL_SEC} giây đuôi)`);
   if (Math.abs(outDur - total) > 0.5) console.log(`  ⚠ lệch ${(outDur - total).toFixed(2)} giây so với dự kiến`);
   console.log(`  nhạc nền: ${music ? `${music.path} ở âm lượng ${music.volume}, cắt ${music.trimTail} giây đuôi` : "không có"}`);
-  console.log(`✓ ${join(episode, "chapters.txt")}`);
+  console.log(`✓ ${join(episode, "chapters.txt")} và mo-ta.txt (mốc chương + ghi công, dán vào mô tả YouTube)`);
   for (const w of youtubeChapterWarnings(durations)) console.log(`  ⚠ ${w}`);
 
   if (!args.split) return;

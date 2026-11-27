@@ -51,10 +51,12 @@ describe("video:brand ai-engineer", () => {
         "assets/fonts/JetBrainsMono-Bold.ttf",
         "assets/fonts/JetBrainsMono-Regular.ttf",
         "brand/close.html",
+        "brand/code.html",
         "brand/fonts.css",
         "brand/open.html",
         "brand/overlay.png",
         "brand/rules.md",
+        "brand/video-frame.html",
         "frame.md",
       ].sort(),
     );

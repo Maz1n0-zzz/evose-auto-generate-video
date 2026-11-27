@@ -1,0 +1,75 @@
+<template>
+<div id="root" data-composition-id="__ID__" data-width="1920" data-height="1080">
+  <style>
+    {{FONT_FACES}}
+
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      font-family: "{{FONT_SANS}}", sans-serif; color: {{C_INK}}; background: {{C_PAPER}}; }
+    .aeo-bg { position: absolute; inset: -60px; background-color: {{C_PAPER}};
+      background-image: radial-gradient(circle, {{C_DOT}} 1.35px, transparent 1.35px); background-size: 26px 26px; }
+
+    /* Vung an toan y 120-860, x 130-1790. Camera phong 3% quanh tam van nam trong vung nay. */
+    .aeo-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+    .aeo-text { position: absolute; left: 130px; top: 230px; width: 1240px; }
+
+    .aeo-tags { display: flex; align-items: center; gap: 18px; }
+    .aeo-tag { font-family: "{{FONT_MONO}}", monospace; font-weight: 700; font-size: 28px; letter-spacing: .12em;
+      padding: 10px 20px; border: 2px solid {{C_INK}}; border-radius: 8px; background: {{C_PANEL}}; white-space: nowrap; }
+    .aeo-tag-ep { background: {{C_INK}}; color: {{C_PAPER}}; }
+    .aeo-tag-ch { color: {{C_ACCENT}}; border-color: {{C_ACCENT}}; }
+
+    .aeo-head { margin-top: 44px; font-size: 96px; font-weight: 900; line-height: 1.06; letter-spacing: -.015em; color: {{C_TITLE}}; }
+    .aeo-caret { display: inline-block; width: 14px; height: 84px; margin-left: 12px; vertical-align: -6px; background: {{C_ACCENT}}; }
+    .aeo-rule { margin-top: 40px; width: 420px; height: 6px; background: {{C_ACCENT}}; transform-origin: 0% 50%; border-radius: 3px; }
+    .aeo-sub { margin-top: 34px; font-size: 38px; font-weight: 500; line-height: 1.36; color: {{C_DIM}}; max-width: 1180px; }
+
+    /* Cot phai: ten series doc theo chieu dung. Khong ve cot xanh: ba cot cao dan
+       doc thanh bieu do cot ma khong co so lieu nao dung sau. */
+    .aeo-side { position: absolute; left: 1500px; top: 230px; width: 290px; height: 520px;
+      border-left: 2px solid {{C_INK}}; padding-left: 40px; }
+    .aeo-series { font-family: "{{FONT_MONO}}", monospace; font-size: 24px; font-weight: 700; letter-spacing: .14em;
+      line-height: 1.7; color: {{C_INK}}; text-transform: uppercase; overflow-wrap: anywhere; }
+  </style>
+
+  <div id="aeo-ground" class="aeo-bg clip" data-start="0" data-duration="__DURATION__" data-track-index="0"></div>
+  <div class="aeo-stage">
+    <div class="aeo-text">
+      <div class="aeo-tags">
+        <span class="aeo-tag aeo-tag-ep">__EPISODE__</span>
+        <span class="aeo-tag aeo-tag-ch">__CHAPTER__</span>
+      </div>
+      <div class="aeo-head">__HEADLINE__<span class="aeo-caret"></span></div>
+      <div class="aeo-rule"></div>
+      <div class="aeo-sub">__SUB__</div>
+    </div>
+    <div class="aeo-side">
+      <div class="aeo-series">{{SERIES}}</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      var D = __DURATION__;
+      var tl = gsap.timeline({ paused: true });
+      var ease = "expo.out";
+      // Lời đọc bắt đầu ngay giây 0, nên khung phải vẽ XONG trước giây 0,3 (READY).
+      // Mọi phần tử vào cùng lúc, không chờ nhau, để giây đầu không chỉ có thẻ TẬP.
+      var READY = 0.3;
+      tl.fromTo(".aeo-tags", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: READY, ease: ease }, 0);
+      tl.fromTo(".aeo-head", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: READY, ease: ease }, 0);
+      tl.fromTo(".aeo-rule", { scaleX: 0 }, { scaleX: 1, duration: READY, ease: ease }, 0);
+      tl.fromTo(".aeo-sub", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: READY, ease: ease }, 0);
+      tl.fromTo(".aeo-side", { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: READY, ease: ease }, 0);
+      // Con tro nhay HUU HAN bang tl.set: tat dinh, tua toi giay nao cung ra cung mot hinh.
+      for (var t = 0.6, on = false; t < D - 0.2; t += 0.5, on = !on) {
+        tl.set(".aeo-caret", { opacity: on ? 1 : 0 }, t);
+      }
+      tl.fromTo(".aeo-bg", { x: 0, y: 0 }, { x: -26, y: -26, duration: D, ease: "none" }, 0);
+      tl.fromTo(".aeo-stage", { scale: 1 }, { scale: 1.03, duration: D, ease: "power1.inOut" }, 0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["__ID__"] = tl;
+    })();
+  </script>
+</div>
+</template>

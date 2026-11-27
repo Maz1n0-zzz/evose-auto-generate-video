@@ -5,7 +5,7 @@
  * footer), thu nhỏ 10 lần, so hai hình liền nhau. Chênh xám trung bình dưới
  * ngưỡng thì tính là đứng yên. Bản v2 bị chê đo được 60%, bản mới duyệt được 17%.
  *
- * Vùng cắt y 290–1520 ở trên là của khung dọc 1080×1920 (Evose, WTC, DecodeFX).
+ * Vùng cắt y 290–1520 ở trên là của khung dọc 1080×1920 (các bộ khổ dọc).
  * Khung ngang 16:9 có dải riêng y 96–880. Tỉ lệ nào khác hai khổ đó thì đo toàn
  * khung, và con số ra lệch về phía đứng yên vì nó gồm cả lề trên và dải phụ đề.
  * Xem `cropFor` và trường `regime`.

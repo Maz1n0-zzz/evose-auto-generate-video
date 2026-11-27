@@ -10,7 +10,7 @@ import {
 
 describe("textForOmniVoice", () => {
   it("bỏ thẻ cảm xúc OmniVoice không hiểu", () => {
-    expect(textForOmniVoice("[warm] Evose chào các bạn.")).toBe("Evose chào các bạn.");
+    expect(textForOmniVoice("[warm] Kênh chào các bạn.")).toBe("Kênh chào các bạn.");
     expect(textForOmniVoice("Vấn đề [serious] không nằm ở chỗ AI xấu [thoughtful].")).toBe(
       "Vấn đề không nằm ở chỗ AI xấu.",
     );
@@ -22,8 +22,8 @@ describe("textForOmniVoice", () => {
 
 describe("scriptTokens", () => {
   it("giữ dấu câu trong chữ hiển thị, bỏ token không có chữ", () => {
-    const t = scriptTokens("[warm] Evose chào các bạn, — tập này.");
-    expect(t.map((x) => x.text)).toEqual(["Evose", "chào", "các", "bạn,", "tập", "này."]);
+    const t = scriptTokens("[warm] Kênh chào các bạn, — tập này.");
+    expect(t.map((x) => x.text)).toEqual(["Kênh", "chào", "các", "bạn,", "tập", "này."]);
     expect(t[3].key).toBe("bạn");
   });
 });

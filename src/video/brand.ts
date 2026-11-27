@@ -7,7 +7,7 @@
  *
  *   brand/rules.md  → <dir>/brand/rules.md          packets.ts đọc, nhét vào _dispatch.md
  *   brand/frame.md  → <dir>/frame.md                worker đọc, captions.mjs lấy token
- *   (rút từ rules)  → <dir>/brand/fonts.css         build.ts dùng thay bộ font Evose cứng
+ *   (rút từ rules)  → <dir>/brand/fonts.css         build.ts dùng thay bộ font mặc định
  *   overlays/*.png  → <dir>/brand/overlay.png       lib.ts overlayPng() đọc
  *   caption-skin    → <dir>/.hyperframes/caption-skin.html
  *   voice.json      → <dir>/brand/voice.json        voice.ts đè ELEVENLABS_VOICE_ID
@@ -17,16 +17,21 @@
  *                                                 dọn trước khi chép
  *   brand/open|close.html → <dir>/brand/            mẫu để chép tay vào compositions/frames
  *
- * KIỂM HẾT RỒI MỚI GHI. Hỏng nửa chừng là tệ nhất: thư mục còn lại một nửa bộ Evose
+ * KIỂM HẾT RỒI MỚI GHI. Hỏng nửa chừng là tệ nhất: thư mục còn lại một nửa bộ mặc định
  * một nửa bộ brand, video vẫn render ra và không ai nhìn log.
  *
- * Không có brand nào thì pipeline vẫn chạy bằng bộ Evose mặc định.
+ * Không có brand nào thì pipeline vẫn chạy bằng bộ mặc định khai ở video.config.json.
+ *
+ *   brand.config.json → thay chỗ chừa {{...}} trong rules.md, frame.md và các khung HTML,
+ *                       dựng brand/overlay.png từ logo khi overlays/ không có PNG nào,
+ *                       ghi <dir>/brand/brand.json cho video:join đọc dòng ghi công
  */
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrandVoiceSchema, REPO_ROOT, projectDir, readJsonFile } from "./lib.js";
+import { brandTokens, parseBrandConfig, renderTokens, resolveLogo, writeOverlay, type BrandConfig } from "./brand-config.js";
 
 const BRANDS_DIR = join(REPO_ROOT, "brands");
 
@@ -93,10 +98,22 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
     return p;
   };
 
+  // --- thông tin thương hiệu (tuỳ chọn): chỗ chừa {{...}} trong các file chữ ---
+  const configPath = join(brand, "brand.config.json");
+  const cfg: BrandConfig | null = existsSync(configPath) ? parseBrandConfig(readJsonFile(configPath), configPath) : null;
+  const tokens = cfg ? brandTokens(cfg) : null;
+  const logo = cfg ? resolveLogo(cfg, brand, configPath) : null;
+  /** Đọc một file chữ của brand, đã thay chỗ chừa khi brand có brand.config.json. */
+  const readText = (p: string): string => {
+    const text = readFileSync(p, "utf8");
+    return tokens ? renderTokens(text, tokens, p) : text;
+  };
+
   // --- luật và hợp đồng bố cục ---
-  const rulesPath = need(join(brand, "brand", "rules.md"), "packets.ts cần nó, thiếu là rơi về luật Evose");
+  const rulesPath = need(join(brand, "brand", "rules.md"), "packets.ts cần nó, thiếu là rơi về luật mặc định");
   const framePath = need(join(brand, "brand", "frame.md"), "worker và captions.mjs đọc nó");
-  const rules = readFileSync(rulesPath, "utf8");
+  const rules = readText(rulesPath);
+  const frame = readText(framePath);
 
   // --- bộ @font-face rút từ rules.md, chỉ trong vùng có mốc ---
   const region = FONT_REGION.exec(rules);
@@ -136,10 +153,12 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
   // --- lớp phủ: đúng một .png, không để thứ tự thư mục quyết định ---
   const overlayDir = join(brand, "overlays");
   const pngs = listFiles(overlayDir, (f) => f.toLowerCase().endsWith(".png"));
-  if (pngs.length !== 1) {
+  // Có brand.config.json mà không có PNG sẵn thì dựng lớp phủ từ logo trong config.
+  const buildOverlay = pngs.length === 0 && cfg !== null;
+  if (!buildOverlay && pngs.length !== 1) {
     throw new Error(
       pngs.length === 0
-        ? `brands/${name}/overlays không có file .png nào — thiếu lớp phủ thì video bị phủ logo Evose.`
+        ? `brands/${name}/overlays không có file .png nào — thiếu lớp phủ thì video bị phủ logo mặc định. Thêm brand.config.json để dựng lớp phủ từ logo.`
         : `brands/${name}/overlays có ${pngs.length} file .png (${pngs.join(", ")}) — để đúng một cái thôi.`,
     );
   }
@@ -181,16 +200,23 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
 
   add("brand/rules.md", () => {
     mkdirSync(join(dir, "brand"), { recursive: true });
-    copyFileSync(rulesPath, join(dir, "brand", "rules.md"));
+    writeFileSync(join(dir, "brand", "rules.md"), rules);
   });
-  add("frame.md", () => copyFileSync(framePath, join(dir, "frame.md")));
+  add("frame.md", () => writeFileSync(join(dir, "frame.md"), frame));
   add(`brand/fonts.css (${faces.length} @font-face)`, () =>
     writeFileSync(join(dir, "brand", "fonts.css"), faces.join("\n    ") + "\n"),
   );
-  add("brand/overlay.png", () => copyFileSync(join(overlayDir, pngs[0] as string), join(dir, "brand", "overlay.png")));
+  if (buildOverlay) {
+    add(`brand/overlay.png (dựng từ ${cfg?.logo ?? "không logo"})`, () => writeOverlay(logo, join(dir, "brand", "overlay.png")));
+  } else {
+    add("brand/overlay.png", () => copyFileSync(join(overlayDir, pngs[0] as string), join(dir, "brand", "overlay.png")));
+  }
+  if (cfg) {
+    add("brand/brand.json", () => writeFileSync(join(dir, "brand", "brand.json"), JSON.stringify({ name, ...cfg }, null, 2) + "\n"));
+  }
 
   // Font: chép bộ của brand, rồi bỏ font của template không thuộc bộ đó. Bộ font của
-  // brand là bộ ĐẦY ĐỦ — để sót font Evose là worker có thể lỡ tay tham chiếu.
+  // brand là bộ ĐẦY ĐỦ — để sót font mặc định là worker có thể lỡ tay tham chiếu.
   const destFonts = join(dir, "assets", "fonts");
   add(`assets/fonts/ (${fontFiles.length} file)`, () => {
     mkdirSync(destFonts, { recursive: true });
@@ -256,8 +282,18 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
   for (const f of ["open.html", "close.html"] as const) {
     const from = join(brand, "brand", f);
     const to = join(dir, "brand", f);
-    if (existsSync(from)) add(`brand/${f}`, () => copyFileSync(from, to));
-    else console.log(`  · ⚠ brands/${name}/brand/${f} không có — phải tự viết khung ${f === "open.html" ? "mở" : "kết"}`);
+    if (existsSync(from)) {
+      const html = readText(from);
+      add(`brand/${f}`, () => writeFileSync(to, html));
+    } else console.log(`  · ⚠ brands/${name}/brand/${f} không có — phải tự viết khung ${f === "open.html" ? "mở" : "kết"}`);
+  }
+  // Khung chiếu code và khung chiếu video (bài giảng 16:9). Chép kèm khi brand có, để người
+  // dựng chép từ <dir>/brand/ như khung mở và kết, đã thay sẵn màu và font của brand.
+  for (const f of ["code.html", "video-frame.html"] as const) {
+    const from = join(brand, "brand", f);
+    if (!existsSync(from)) continue;
+    const html = readText(from);
+    add(`brand/${f}`, () => writeFileSync(join(dir, "brand", f), html));
   }
 
   return ops;

@@ -1,0 +1,29 @@
+{
+  "channelName": "Kênh Mẫu",
+  "seriesName": "Tên series của bạn",
+  "logo": "logo/logo-mau.png",
+  "colors": {
+    "paper": "#f2f2f0",
+    "ink": "#0a0a0a",
+    "title": "#0a1532",
+    "accent": "#2563eb",
+    "accentSoft": "#dbe6fd",
+    "dot": "#d6d6d1",
+    "dim": "#4b5563",
+    "mute": "#6b7280",
+    "panel": "#ffffff",
+    "alert": "#d64545"
+  },
+  "fonts": {
+    "sans": "Hanken Grotesk",
+    "mono": "JetBrains Mono",
+    "files": [
+      { "family": "Hanken Grotesk", "file": "fonts/HankenGrotesk-VF.ttf", "weight": "100 900" },
+      { "family": "JetBrains Mono", "file": "fonts/JetBrainsMono-Regular.ttf", "weight": "100 599" },
+      { "family": "JetBrains Mono", "file": "fonts/JetBrainsMono-Bold.ttf", "weight": "600 900" }
+    ]
+  },
+  "cta": "Đăng ký kênh Kênh Mẫu để xem tập tiếp theo.",
+  "ctaScreen": "youtube.com/@kenhmau",
+  "credit": ""
+}

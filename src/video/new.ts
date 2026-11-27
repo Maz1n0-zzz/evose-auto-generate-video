@@ -2,7 +2,7 @@
 /**
  * `npm run video:new -- <slug>` — tạo thư mục làm việc cho một video.
  *
- * Chép khung mẫu `template/` (nhận diện Evose, font, caption skin, khung mở và
+ * Chép khung mẫu `template/` (font, caption skin, khung mở và
  * kết đã duyệt) sang `output/<slug>-<YYYYMMDD-HHmm>/`. In ra đường dẫn thư mục.
  */
 

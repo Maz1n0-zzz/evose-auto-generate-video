@@ -15,20 +15,30 @@
  *   { "do": "type",   "selector": "#searchInput", "text": "agent", "cps": 12 }
  *
  * Cuộn tính y từ 0 ở đầu kịch bản. Trang ngắn hơn đích cuộn thì trình duyệt tự dừng ở đáy.
- * Đặt CHROME_PATH nếu Chrome không nằm ở đường dẫn macOS mặc định.
+ * Đặt CHROME_PATH nếu Chrome không nằm ở chỗ cài thường gặp trên macOS hay Linux.
  */
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+// @ts-expect-error file JS thuần, không có khai báo kiểu
+import { findChromePath } from "../../scripts/capture-helpers.js";
 
 export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const DEFAULT_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+/** Chrome dùng để quay: CHROME_PATH, rồi các chỗ cài thường gặp trên macOS và Linux. */
+function chromePath(): string {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const found = findChromePath({ env: process.env, home: homedir(), exists: existsSync });
+  if (!found) throw new Error("không thấy Chrome hay Chromium. Cài Chrome hoặc đặt CHROME_PATH trỏ tới file chạy của trình duyệt.");
+  return found;
+}
 /** Giữ màn hình sau cú bấm khi bước click không ghi `s`. */
 export const CLICK_HOLD_SEC = 0.5;
 export const DEFAULT_CPS = 12;
@@ -147,7 +157,7 @@ async function record(a: RecordArgs, plan: FramePlan[]): Promise<void> {
   const { default: puppeteer } = await import("puppeteer-core");
   const profile = mkdtempSync(join(tmpdir(), "record-browser-"));
   const browser = await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH ?? DEFAULT_CHROME,
+    executablePath: chromePath(),
     headless: true,
     userDataDir: profile,
     defaultViewport: { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 },

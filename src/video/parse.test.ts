@@ -19,7 +19,7 @@ describe("parseScript", () => {
     "## Line 2 — Kết (Frame 2)",
     "**Pad:** 1.2s",
     "",
-    "    Truy cập evose.ai.",
+    "    Truy cập kênh của mình.",
   ].join("\n");
 
   it("reads speed, joins indented lines per frame, and reads pad", () => {
@@ -27,7 +27,7 @@ describe("parseScript", () => {
     expect(s.speed).toBe(1.06);
     expect(s.lines).toEqual([
       { frame: 1, text: "[curious] Tháng sáu vừa rồi, một công ty tắt hẳn AI Mỹ.", padSec: 0 },
-      { frame: 2, text: "Truy cập evose.ai.", padSec: 1.2 },
+      { frame: 2, text: "Truy cập kênh của mình.", padSec: 1.2 },
     ]);
   });
 
@@ -36,7 +36,7 @@ describe("parseScript", () => {
   });
 
   it("throws when a frame has no indented narration", () => {
-    expect(() => parseScript(md.replace("    Truy cập evose.ai.", "Truy cập evose.ai."))).toThrow(/khung 2/);
+    expect(() => parseScript(md.replace("    Truy cập kênh của mình.", "Truy cập kênh của mình."))).toThrow(/khung 2/);
   });
 });
 
@@ -225,8 +225,8 @@ describe("stillness parseSize", () => {
 
 describe("dải phụ đề theo chiều cao khung", () => {
   it("khổ dọc 1080x1920 giữ nguyên cặp số đã duyệt của ba bộ cũ", () => {
-    // 1530 va 150 nang phu de len tren footer Evose o y 1690. Doi hai con so
-    // nay la doi ca ba video Evose, WTC va DecodeFX da duyet.
+    // 1530 va 150 nang phu de len tren footer lop phu doc o y 1690. Doi hai con so
+    // nay la doi ca cac video doc da duyet.
     expect(captionBandFor(1920)).toEqual({ top: 1530, height: 150 });
   });
 

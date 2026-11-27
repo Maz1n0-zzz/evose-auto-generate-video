@@ -57,9 +57,9 @@ Scene 1 (0.0–3.1s): <thứ hiện ra, lấy mốc từ words.txt>
 Scene 2 (3.1–9.8s): ...
 ```
 
-1. `blueprint:` ghi đúng id, không thêm chữ. Id hợp lệ là tên file (bỏ `.md`) trong thư mục
-   `hyperframes-animation/blueprints/` của bộ skill HyperFrames đã cài. Tìm thư mục bằng
-   `ls ~/.agents/skills ~/.claude/skills ~/.codex/skills 2>/dev/null`.
+1. `blueprint:` ghi đúng id, không thêm chữ. Id hợp lệ là tên file (bỏ `.md`) trong
+   `vendor/hyperframes-skills/hyperframes-animation/blueprints/`. Xem nhanh: `ls vendor/hyperframes-skills/hyperframes-animation/blueprints/`.
+   `blueprints-index.md` có nhắc cả id không có file, dùng id đó thì `video:packets` báo lỗi.
 2. `sfx:` dạng `tên@giây`, tên lấy từ `assets/sfx/manifest.json`. 3 tới 7 tiếng mỗi khung, rơi đúng lúc hình hiện.
    Không SFX trong 0,3 giây đầu chương. SFX cuối kết thúc trước giây cuối chương, vì mối nối sẽ cắt nó.
 3. Frame 1 là khung mở (`blueprint: logo-assemble-lockup`, `transition_in: cut`). Khung kết chỉ ở chương cuối tập.

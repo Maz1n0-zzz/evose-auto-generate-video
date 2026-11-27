@@ -48,7 +48,7 @@ describe("computeClip", () => {
 });
 
 describe("findChromePath", () => {
-  const home = "/Users/x";
+  const home = "/Users-test/x";
 
   it("biến CHROME_PATH thắng mọi đường dẫn khác", () => {
     const p = findChromePath({ env: { CHROME_PATH: "/opt/chrome" }, home, exists: () => true });
@@ -56,7 +56,7 @@ describe("findChromePath", () => {
   });
 
   it("tìm được Chrome cài trong ~/Applications", () => {
-    const target = "/Users/x/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+    const target = "/Users-test/x/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
     const p = findChromePath({ env: {}, home, exists: (f: string) => f === target });
     expect(p).toBe(target);
   });

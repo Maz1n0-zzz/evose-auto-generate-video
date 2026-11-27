@@ -1,0 +1,8 @@
+node_modules/
+output/
+series/*/recordings/**/*.cast
+.env
+.env.*
+.venv-asr/
+*.log
+.DS_Store

@@ -138,18 +138,26 @@ export function brandVoice(dir: string): BrandVoice | undefined {
   return parsed.data;
 }
 
-/** Thư mục skill faceless-explainer của HyperFrames (cài bằng `npx hyperframes skills update faceless-explainer`). */
+/** Thư mục scripts của skill faceless-explainer (HyperFrames). Bản chép ở vendor/hyperframes-skills. */
 export function facelessScriptsDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
-  // `hyperframes skills` cài vào thư mục skill của từng công cụ AI có trên máy. Thử lần lượt.
+  // Bản chép trong vendor/ đứng trước: upstream đã thôi phát hành faceless-explainer (11/2026), nên
+  // máy mới không cài được nữa, và bản cố định thì hai máy dựng ra cùng một kết quả. Sau đó mới tới
+  // thư mục skill của các công cụ AI. HF_SKILLS_DIR đặt rõ thì chỉ dùng nó.
   const roots = env.HF_SKILLS_DIR
     ? [env.HF_SKILLS_DIR]
-    : [join(home, ".agents", "skills"), join(home, ".claude", "skills"), join(home, ".codex", "skills"), join(home, ".cursor", "skills")];
+    : [
+        join(REPO_ROOT, "vendor", "hyperframes-skills"),
+        join(home, ".agents", "skills"),
+        join(home, ".claude", "skills"),
+        join(home, ".codex", "skills"),
+        join(home, ".cursor", "skills"),
+      ];
   const dirs = roots.map((r) => join(r, "faceless-explainer", "scripts"));
   const found = dirs.find((d) => existsSync(d));
   if (!found) {
     throw new Error(
-      `Không thấy skill faceless-explainer ở: ${dirs.join(", ")}. Chạy: npx hyperframes skills update faceless-explainer ` +
-        `(hoặc đặt HF_SKILLS_DIR trỏ tới thư mục chứa faceless-explainer).`,
+      `Không thấy skill faceless-explainer ở: ${dirs.join(", ")}. ` +
+        `Bản chép nằm ở vendor/hyperframes-skills. Đặt HF_SKILLS_DIR trỏ tới thư mục chứa faceless-explainer.`,
     );
   }
   return found;
@@ -308,7 +316,7 @@ export function readFormat(sbPath: string): { w: number; h: number } {
  *
  *  Trước đây hàm này là hai hằng số cứng 1530 và 150. Khung ngang 1080 cao thì
  *  1530 nằm DƯỚI mép dưới 450px, nên phụ đề biến mất hoàn toàn khỏi bản render
- *  mà không node nào báo đỏ. Đã dính thật ngày 22/10/2026 ở video hồ sơ Mazino.
+ *  mà không node nào báo đỏ. Đã dính thật ngày 22/10/2026 ở một video hồ sơ khổ ngang.
  *  Khổ dọc 1080×1920 giữ nguyên cặp số đã duyệt, để các bộ dọc đã có
  *  không đổi một pixel nào. */
 export function captionBandFor(h: number): { top: number; height: number } {

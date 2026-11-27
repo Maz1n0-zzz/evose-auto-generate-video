@@ -73,7 +73,7 @@ describe("parseCheckReport", () => {
   });
 
   it("at là null giữ nguyên null: raea ghi vậy cho lỗi độ ồn", () => {
-    // Nguyên văn raea 0.1.0 trả về cho output/mazino-ai-automation-intro-20261022-1834.
+    // Nguyên văn raea 0.1.0 trả về cho một video khổ ngang ngày 22/10/2026.
     const doOn = { file: "a.mp4", issues: [{ rule: "loudness", p: "P1", at: null, says: "-15.1 LUFS" }], passed: [] };
     expect(parseCheckReport(doOn, "check.json").issues[0].at).toBeNull();
   });

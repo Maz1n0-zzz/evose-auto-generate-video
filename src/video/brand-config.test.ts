@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { brandTokens, fontFaces, overlayFfmpegArgs, parseBrandConfig, renderTokens, resolveLogo } from "./brand-config.js";
 import { plan } from "./brand.js";
-import { REPO_ROOT, frameRules, overlayPng, readRepoConfig } from "./lib.js";
+import { REPO_ROOT, facelessScriptsDir, frameRules, overlayPng, readRepoConfig } from "./lib.js";
 
 const BASE = {
   channelName: "Kênh A & B",
@@ -141,9 +141,14 @@ describe("bộ series-16x9", () => {
     expect(Math.max(...alphas)).toBeGreaterThan(0);
   });
 
-  test("bản lắp không mang tên thương hiệu nào khác", () => {
+  test("bản lắp không mang dấu của bộ nhận diện mặc định của repo", () => {
+    // Tên bộ mặc định lấy từ thư mục đầu của defaultOverlay trong video.config.json, vd "abc-brand-kit"
+    // cho ra "abc". Bản đóng gói để defaultOverlay null nên không có gì để so.
+    const def = readRepoConfig().defaultOverlay;
+    const mark = def?.split("/")[0]?.split("-")[0]?.toLowerCase();
     plan(join(REPO_ROOT, "brands", "series-16x9"), "series-16x9", dir).forEach((op) => op.run());
-    for (const [p, text] of allText()) expect(text.toLowerCase(), p).not.toContain("evose");
+    if (!mark) return;
+    for (const [p, text] of allText()) expect(text.toLowerCase(), p).not.toContain(mark);
   });
 
   test("đổi màu nhấn trong config thì khung mở đổi theo", () => {
@@ -190,5 +195,25 @@ describe("video.config.json", () => {
   test("mặc định trỏ tới file không có thì báo rõ", () => {
     writeFileSync(join(root, "video.config.json"), JSON.stringify({ defaultOverlay: "khong-co.png" }));
     expect(() => overlayPng(join(root, "v"), root)).toThrow(/khong-co\.png/);
+  });
+});
+
+describe("facelessScriptsDir", () => {
+  let home: string;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), "faceless-home-"));
+  });
+  afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+  test("máy chưa cài skill nào vẫn chạy được nhờ bản chép trong vendor/", () => {
+    expect(facelessScriptsDir({}, home)).toBe(join(REPO_ROOT, "vendor", "hyperframes-skills", "faceless-explainer", "scripts"));
+    expect(existsSync(join(facelessScriptsDir({}, home), "frame-packets.mjs"))).toBe(true);
+  });
+
+  test("HF_SKILLS_DIR thắng bản chép, sai đường dẫn thì báo rõ", () => {
+    const own = join(home, "skills");
+    mkdirSync(join(own, "faceless-explainer", "scripts"), { recursive: true });
+    expect(facelessScriptsDir({ HF_SKILLS_DIR: own }, home)).toBe(join(own, "faceless-explainer", "scripts"));
+    expect(() => facelessScriptsDir({ HF_SKILLS_DIR: join(home, "khong-co") }, home)).toThrow(/HF_SKILLS_DIR/);
   });
 });

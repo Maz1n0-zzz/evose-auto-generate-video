@@ -1,0 +1,27 @@
+video-series-skill
+Mã nguồn của gói này theo giấy phép MIT (xem LICENSE).
+
+Gói này dùng hoặc kèm theo các thành phần của bên thứ ba sau.
+
+1. HyperFrames (HeyGen), giấy phép Apache-2.0. https://github.com/heygen-com/hyperframes
+   CLI `hyperframes` được tải qua npx lúc chạy, không kèm trong gói.
+   vendor/hyperframes-skills/ là bản chép skill faceless-explainer, hyperframes-animation và phần
+   references của skill hyperframes, kèm LICENSE-Apache-2.0.txt. Thay đổi: bỏ file test, đổi tên
+   SKILL.md thành SKILL.upstream.md. Chi tiết ở vendor/hyperframes-skills/README.md.
+
+2. Hiệu ứng âm thanh trong assets/sfx/: lấy từ bộ skill media-use của HyperFrames, gốc từ Pixabay,
+   theo Pixabay Content License (xem assets/sfx/CREDITS.md). Vài file đã được cắt ngắn và thêm tắt dần.
+   Dùng trong video đã dựng. Không phân phối lại thành kho âm thanh rời.
+
+3. Font Hanken Grotesk và JetBrains Mono trong brands/series-16x9/fonts/: SIL Open Font License 1.1,
+   văn bản giấy phép đi kèm cùng thư mục.
+
+4. Thư viện npm (cài bằng npm ci, không kèm trong gói):
+   @vntk/dictionary MIT, axios MIT, dotenv BSD-2-Clause, p-limit MIT, zod MIT,
+   puppeteer-core Apache-2.0, tsx MIT, typescript Apache-2.0, vitest MIT, nock MIT.
+
+5. Dịch vụ bên ngoài dùng bằng tài khoản của chính người dùng: ElevenLabs (giọng và nhạc).
+   Gói không kèm khoá, giọng mẫu hay model giọng nào.
+
+Đường giọng OmniVoice (tuỳ chọn, src/video/voice-omnivoice.ts) không kèm model. Các bản model giọng tiếng
+Việt phổ biến mang giấy phép CC-BY-NC, cấm dùng thương mại. Người dùng tự kiểm giấy phép trước khi dùng.

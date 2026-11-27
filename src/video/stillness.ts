@@ -65,7 +65,7 @@ export function analyse(diffs: readonly number[], bounds: readonly { frame: numb
 const BAND_TOP = 290 / 1920;
 const BAND_HEIGHT = 1230 / 1920;
 /** Dải nội dung của khung ngang 16:9. `captionBand(1080)` cho foregroundMaxY = 880,
- *  lớp phủ của bộ Mazino phủ từ y 900 xuống, nên vùng đo là y 96 tới 880. */
+ *  lớp phủ khổ ngang phủ từ y 900 xuống, nên vùng đo là y 96 tới 880. */
 const WIDE_TOP = 96 / 1080;
 const WIDE_HEIGHT = 784 / 1080;
 /** Nhận ra khung ở mọi độ phân giải. 0.5625 = 9/16, 1.7778 = 16/9.

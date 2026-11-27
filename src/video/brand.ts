@@ -233,7 +233,7 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
   // Khi đó chép mọi file ẢNH trong thư mục.
   //
   // Đo ngày 22/10/2026: wtc (8 file khớp) và decodefx (2 file khớp) đi nhánh cũ,
-  // không đổi gì. `redsun` và `mazino` không có file "-gold." nên ĐỔI hành vi:
+  // không đổi gì. hai bộ khác không có file "-gold." nên ĐỔI hành vi:
   // trước chép 0 file, nay chép đủ. Với redsun đó là sửa một lỗi âm thầm, vì
   // khung mở/kết của nó vốn đang thiếu logo.
   const isImage = (f: string) => !f.startsWith(".") && /\.(png|svg|jpe?g|webp)$/i.test(f);

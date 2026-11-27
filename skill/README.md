@@ -1,0 +1,65 @@
+# video-series-skill: dựng series bài giảng YouTube 16:9 tiếng Việt
+
+Gói này là một Agent Skill. Agent đọc `SKILL.md` rồi tự làm: lên giáo trình, tìm minh hoạ thật, quay màn hình,
+đọc giọng ElevenLabs, dựng khung, render, nối tập, xuất mốc chương YouTube. Mỗi tập sáu chương, 12 tới 18 phút.
+
+## Cài cho grokbot trong ba bước
+
+1. **Giải nén** `video-series-skill.zip` vào thư mục skill của grokbot. Đó là nơi grokbot tìm các thư mục
+   có file `SKILL.md` (xem tài liệu grokbot về Agent Skills). Giữ nguyên tên thư mục `video-series-skill`.
+2. **Chạy cài đặt** trong terminal, tại thư mục vừa giải nén:
+   ```bash
+   cd <thư mục skill của grokbot>/video-series-skill
+   bash setup.sh
+   ```
+   Script kiểm máy, chạy `npm ci`, tải Chrome dùng để render, chạy bài tự kiểm, rồi hỏi
+   `ELEVENLABS_API_KEY` và `ELEVENLABS_VOICE_ID` của bạn và ghi vào `.env.local`. Nó không tự cài phần mềm
+   hệ thống. Thiếu gì nó in lệnh cài để bạn tự chạy.
+3. **Điền thông tin kênh** trong `brands/series-16x9/brand.config.json` (tên kênh, tên series, logo PNG,
+   màu nhấn, câu kêu gọi cuối tập). Hoặc để grokbot hỏi bạn ở bước đầu. Rồi nói với grokbot:
+   "Làm series video bài giảng về <chủ đề> từ <tài liệu>".
+
+Kiểm lại bất cứ lúc nào: `bash setup.sh --check`.
+
+## Máy tối thiểu
+
+| Mục | Mức |
+|---|---|
+| Hệ điều hành | macOS hoặc Linux. Windows chạy qua WSL2 |
+| Bộ nhớ | 16 GB. 24 GB nếu chạy hai render cùng lúc |
+| Ổ đĩa trống | 10 GB cho một tập (bản render, clip, cache). Thêm 2 GB nếu cài Whisper |
+| Bắt buộc | Node 20 trở lên, ffmpeg, python3, mạng |
+| Tuỳ chọn | Google Chrome (chụp trang, quay trình duyệt), asciinema + agg + expect (quay terminal), poppler (hình arXiv), Whisper (cổng nghe lại) |
+| Tài khoản | ElevenLabs có giọng tiếng Việt. Gói Creator trở lên cho một series nhiều tập |
+
+## Chi phí và thời gian (đo trên series thật sáu tập)
+
+| Hạng mục | Mức |
+|---|---|
+| Token agent mỗi chương 2 tới 3 phút | khoảng 2 tới 2,5 triệu |
+| Token mỗi tập sáu chương, cả quay và ghép | khoảng 15 tới 18 triệu |
+| Ký tự ElevenLabs mỗi tập | khoảng 15.000 tới 20.000, cộng các lần đọc lại |
+| Thời gian một tập | 4 tới 6 giờ chạy song song, 8 tới 12 giờ chạy tuần tự |
+| Render một chương | 5 tới 15 phút tuỳ máy |
+
+Số token phụ thuộc agent và model. Hãy dựng một chương thử trước khi chốt cả series.
+
+## Có gì trong gói
+
+| Đường dẫn | Việc |
+|---|---|
+| `SKILL.md`, `references/` | Quy trình agent làm theo |
+| `templates/` | Mẫu brief chung, brief tập, sổ trạng thái |
+| `examples/chuong-mau/` | Một chương mẫu đã duyệt |
+| `tools/asr-gate.py` | Cổng nghe lại giọng bằng Whisper |
+| `tools/quay-terminal/` | Quay phiên agent lập trình ở cấu hình sạch |
+| `brands/series-16x9/` | Bộ nhận diện trung tính, điền bằng `brand.config.json` |
+| `src/`, `scripts/`, `template/`, `assets/sfx/` | Pipeline (`npm run video:*`) |
+| `vendor/hyperframes-skills/` | Bản chép skill HyperFrames mà pipeline cần (Apache-2.0) |
+
+## Không có trong gói
+
+Không có khoá API, giọng mẫu, model giọng, nhạc nền, logo hay tên thương hiệu nào. Nhạc nền tự tạo bằng
+ElevenLabs Music với khoá của bạn, hoặc dùng nhạc có giấy phép (xem `references/08-noi-tap.md`).
+
+Giấy phép: MIT cho mã của gói. Thành phần bên thứ ba ghi ở `NOTICE`.

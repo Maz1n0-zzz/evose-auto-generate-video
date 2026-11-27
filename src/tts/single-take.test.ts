@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { joinTake, sliceRanges, findSpokenTags, TAKE_SEPARATOR } from "./single-take.js";
+import { joinTake, sliceRanges, findSpokenTags, TAKE_SEPARATOR, FINAL_TAIL_SEC } from "./single-take.js";
 
 describe("joinTake", () => {
   it("nối lời bằng ký tự ngăn và ghi đúng vị trí từng cảnh", () => {
@@ -54,7 +54,8 @@ describe("sliceRanges", () => {
     const { start, end } = ramp(10);
     const r = sliceRanges([{ id: "s1", lo: 2, hi: 4 }], start, end, 0.12);
     expect(r[0].startSec).toBeCloseTo(1.88, 5); // 2 - 0.12
-    expect(r[0].endSec).toBeCloseTo(5.12, 5); // 5 + 0.12
+    // Cảnh duy nhất cũng là cảnh cuối của lượt đọc, nên đuôi dài hơn đầu.
+    expect(r[0].endSec).toBeCloseTo(5 + FINAL_TAIL_SEC, 5);
   });
 
   it("không lùi trước giây 0 khi cảnh đầu cất tiếng ngay", () => {
@@ -233,5 +234,37 @@ describe("findSpokenTags", () => {
   it("bảng mốc ngắn hơn lời thì bỏ qua, không nổ", () => {
     const text = "[curious] Vì sao?";
     expect(findSpokenTags(text, [0, 1], [1, 2])).toEqual([]);
+  });
+});
+
+describe("sliceRanges: đuôi câu cuối của lượt đọc", () => {
+  // Hai cảnh, cảnh cuối nói xong ở giây 9. Mốc của ký tự cuối thường chốt trước khi tiếng
+  // tắt hẳn, nên 0,12 giây chừa sẵn là cụt chữ cuối.
+  const spans = [
+    { id: "a", lo: 0, hi: 1 },
+    { id: "b", lo: 4, hi: 5 },
+  ];
+  const start = [0, 1, 2, 3, 6, 8];
+  const end = [1, 2, 3, 4, 8, 9];
+
+  it("cảnh cuối giữ đuôi FINAL_TAIL_SEC, không chỉ 0,12 giây", () => {
+    const r = sliceRanges(spans, start, end, 0.12, 20);
+    expect(FINAL_TAIL_SEC).toBeGreaterThanOrEqual(0.5);
+    expect(r[1].endSec).toBeCloseTo(9 + FINAL_TAIL_SEC, 5);
+  });
+
+  it("đuôi không vượt quá độ dài bản đọc", () => {
+    const r = sliceRanges(spans, start, end, 0.12, 9.2);
+    expect(r[1].endSec).toBeCloseTo(9.2, 5);
+  });
+
+  it("không biết độ dài bản đọc thì vẫn chừa đủ đuôi", () => {
+    const r = sliceRanges(spans, start, end, 0.12);
+    expect(r[1].endSec).toBeCloseTo(9 + FINAL_TAIL_SEC, 5);
+  });
+
+  it("cảnh giữa vẫn chừa 0,12 giây như cũ", () => {
+    const r = sliceRanges(spans, start, end, 0.12, 20);
+    expect(r[0].endSec).toBeCloseTo(2.12, 5);
   });
 });

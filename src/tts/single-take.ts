@@ -77,6 +77,16 @@ export function joinTake(segments: readonly TakeSegment[]): {
 export const EDGE_PAD_SEC = 0.12;
 
 /**
+ * Đuôi riêng cho cảnh CUỐI của lượt đọc.
+ *
+ * Mốc của ký tự cuối (thường là dấu chấm) chốt trước khi tiếng tắt hẳn, nên cảnh cuối chỉ
+ * chừa `EDGE_PAD_SEC` là cụt âm cuối của chữ cuối. Cảnh giữa không bị vì phần tắt dần nằm
+ * trong quãng nghỉ trước cảnh sau. Cảnh cuối không có cảnh sau để giành, nên lấy rộng, phần
+ * lặng thừa đã có bước gọt lặng (`planCuts`) thu về 0,3 giây.
+ */
+export const FINAL_TAIL_SEC = 0.6;
+
+/**
  * Đổi vị trí ký tự thành khoảng thời gian cắt cho từng cảnh.
  *
  * Mỗi cảnh lấy đúng phần có tiếng, cộng `EDGE_PAD_SEC` ở hai đầu. Quãng nghỉ
@@ -93,6 +103,8 @@ export function sliceRanges(
   charStartSec: readonly number[],
   charEndSec: readonly number[],
   edgePadSec: number = EDGE_PAD_SEC,
+  /** Độ dài cả bản đọc, để đuôi cảnh cuối không vượt quá file. */
+  takeDurationSec?: number,
 ): TakeRange[] {
   if (spans.length === 0) throw new Error("sliceRanges: không có cảnh nào");
   if (charStartSec.length !== charEndSec.length) {
@@ -122,10 +134,11 @@ export function sliceRanges(
   return speech.map((s, i) => {
     const wantStart = Math.max(0, s.start - edgePadSec);
     const wantEnd = s.end + edgePadSec;
+    const finalEnd = Math.min(s.end + Math.max(edgePadSec, FINAL_TAIL_SEC), takeDurationSec ?? Infinity);
     return {
       id: s.id,
       startSec: i === 0 ? wantStart : Math.max(wantStart, divide(i)),
-      endSec: i === n - 1 ? wantEnd : Math.min(wantEnd, divide(i + 1)),
+      endSec: i === n - 1 ? Math.max(finalEnd, s.end) : Math.min(wantEnd, divide(i + 1)),
     };
   });
 }

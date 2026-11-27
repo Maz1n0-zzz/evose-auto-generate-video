@@ -9,8 +9,13 @@
  *   .hyperframes/words.txt         bảng mốc chữ dễ đọc, dùng để viết Scene timing
  *   STORYBOARD.md                  dòng `- duration:` đổi thành độ dài giọng thật
  *
- * Đã có đủ file giọng thì không gọi lại ElevenLabs (tốn tiền). Muốn đọc lại thì
+ * Đã có đủ file giọng thì không gọi lại ElevenLabs (tốn tiền). Muốn đọc lại cả bài thì
  * xoá thư mục assets/voice.
+ *
+ * Đọc lại vài dòng (sau khi sửa lời, hoặc khi cổng nghe lại báo mất chữ):
+ *   npm run video:voice -- <dir> --lines 5,6
+ * Các dòng đó đọc chung một lượt mới, ghi đè NN.mp3, ghi mốc riêng NN.line.json, và CHỈ đổi
+ * duration của các dòng đó trong STORYBOARD.md. Khung khác giữ nguyên file, mốc và duration.
  *
  * Giọng OmniVoice chạy trên máy (khi hết quota ElevenLabs), xem voice-omnivoice.ts:
  *   TTS_PROVIDER=omnivoice npm run video:voice -- <dir>            đọc mọi dòng
@@ -22,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { loadConfig } from "../config.js";
 import { createTtsClient, type AlignedTake } from "../tts/tts-client.js";
-import { findSpokenTags, joinTake, sliceRanges } from "../tts/single-take.js";
+import { findSpokenTags, joinTake, sliceRanges, type TakeRange } from "../tts/single-take.js";
 import { cutAudio, detectSilences, getDurationSec, padSilence, removeSpans } from "../assets/audio-tools.js";
 import { planCuts, remapWords, wordsOfScene } from "../timing/word-timing.js";
 import { stripAudioTags } from "../utils/audio-tags.js";
@@ -37,7 +42,8 @@ import {
 } from "./lib.js";
 import { parseScript, type Script } from "./parse.js";
 import { parseLineSelection } from "../tts/omnivoice-align.js";
-import { omniLinePath, toVoiceEntry, voiceWithOmniVoice, wordsTable, type OmniLineFile } from "./voice-omnivoice.js";
+import { toVoiceEntry, voiceWithOmniVoice, wordsTable } from "./voice-omnivoice.js";
+import { durationsToSync, lineRecordPath, readLineRecord, staleTakeLines, type LineRecord } from "./voice-lines.js";
 
 config({ path: join(REPO_ROOT, ".env.local"), quiet: true });
 
@@ -74,29 +80,41 @@ async function main(): Promise<void> {
   const provider = args.provider ?? process.env.TTS_PROVIDER ?? "elevenlabs";
   if (provider === "omnivoice") {
     await voiceWithOmniVoice(dir, script, args.lines);
-    syncStoryboard(dir, readAudioMeta(dir).voices);
+    syncStoryboard(dir, readAudioMeta(dir).voices, args.lines);
     return;
   }
-  if (args.lines) throw new Error("--lines chỉ dùng với --provider omnivoice (ElevenLabs đọc cả bài một lần)");
   const voiceDir = join(dir, "assets", "voice");
   mkdirSync(voiceDir, { recursive: true });
   const takeJson = join(voiceDir, "_take.json");
-  const omni = (frame: number) => existsSync(omniLinePath(voiceDir, frame));
+  const hasRecord = (frame: number) => readLineRecord(voiceDir, frame) !== null;
 
-  const have =
-    script.lines.every((l) => existsSync(join(voiceDir, `${pad2(l.frame)}.mp3`))) &&
-    (existsSync(takeJson) || script.lines.every((l) => omni(l.frame)));
-  if (!have) await readTake(script, voiceDir, dir);
-  else console.log("✓ đã có giọng, không gọi lại ElevenLabs (xoá assets/voice để đọc lại)");
+  if (args.lines) {
+    await readLines(script, args.lines, voiceDir, dir);
+  } else {
+    const have =
+      script.lines.every((l) => existsSync(join(voiceDir, `${pad2(l.frame)}.mp3`))) &&
+      (existsSync(takeJson) || script.lines.every((l) => hasRecord(l.frame)));
+    if (!have) await readTake(script, voiceDir, dir);
+    else console.log("✓ đã có giọng, không gọi lại ElevenLabs (xoá assets/voice để đọc lại cả bài, hoặc --lines N để đọc lại vài dòng)");
+  }
 
-  // Mốc từng chữ, đổi sang file đã gọt lặng. Dòng đã đọc lại bằng OmniVoice giữ mốc của nó.
+  // Mốc từng chữ, đổi sang file đã gọt lặng. Dòng đã đọc lại riêng giữ mốc của nó.
   const take = existsSync(takeJson) ? JSON.parse(readFileSync(takeJson, "utf8")) : undefined;
+  const stale = take
+    ? staleTakeLines(script.lines, take, hasRecord)
+    : script.lines.filter((l) => !hasRecord(l.frame)).map((l) => l.frame);
+  if (stale.length) {
+    throw new Error(
+      `dòng ${stale.join(", ")} có lời khác bản đã đọc (sửa SCRIPT.md sau lượt đọc). ` +
+        `Đọc lại đúng các dòng đó: npm run video:voice -- ${dir} --lines ${stale.join(",")}`,
+    );
+  }
   const voices: VoiceEntry[] = [];
   for (const l of script.lines) {
     const id = pad2(l.frame);
     const path = `assets/voice/${id}.mp3`;
-    if (omni(l.frame)) {
-      const rec = JSON.parse(readFileSync(omniLinePath(voiceDir, l.frame), "utf8")) as OmniLineFile;
+    const rec = readLineRecord(voiceDir, l.frame);
+    if (rec) {
       voices.push(toVoiceEntry(l.frame, path, rec));
       continue;
     }
@@ -118,20 +136,20 @@ async function main(): Promise<void> {
   writeAudioMeta(dir, { ...meta, voices });
   mkdirSync(join(dir, ".hyperframes"), { recursive: true });
   writeFileSync(join(dir, ".hyperframes", "words.txt"), wordsTable(voices));
-  syncStoryboard(dir, voices);
+  syncStoryboard(dir, voices, args.lines);
   const total = voices.reduce((a, v) => a + v.duration_s, 0);
   console.log(`✓ ${voices.length} khung, tổng ${total.toFixed(2)}s → audio_meta.json, .hyperframes/words.txt`);
 }
 
-function syncStoryboard(dir: string, voices: readonly VoiceEntry[]): void {
+function syncStoryboard(dir: string, voices: readonly VoiceEntry[], only?: readonly number[]): void {
   const sbPath = join(dir, "STORYBOARD.md");
   if (!existsSync(sbPath)) return;
-  const { md, updated } = syncDurations(readFileSync(sbPath, "utf8"), new Map(voices.map((v) => [v.frame, v.duration_s])));
+  const { md, updated } = syncDurations(readFileSync(sbPath, "utf8"), durationsToSync(voices, only));
   writeFileSync(sbPath, md);
   console.log(`✓ STORYBOARD.md: cập nhật ${updated} dòng duration`);
 }
 
-async function readTake(script: Script, voiceDir: string, dir: string): Promise<void> {
+function ttsFor(dir: string) {
   const base = loadConfig();
   const bv = brandVoice(dir);
   const cfg = bv
@@ -146,56 +164,98 @@ async function readTake(script: Script, voiceDir: string, dir: string): Promise<
   if (typeof tts.generateAlignedTake !== "function") {
     throw new Error(`TTS "${cfg.ttsProvider}" không hỗ trợ mốc từng chữ. Quy trình làm video cần ElevenLabs (TTS_PROVIDER=elevenlabs).`);
   }
-  const keepTags = tts.supportsAudioTags?.() ?? false;
-  const segs = script.lines.map((l) => ({ id: pad2(l.frame), text: keepTags ? l.text : stripAudioTags(l.text) }));
+  return { tts, generate: tts.generateAlignedTake.bind(tts), keepTags: tts.supportsAudioTags?.() ?? false };
+}
+
+/** Đọc một lượt các dòng đã chọn. Model lỡ đọc to thẻ cảm xúc thì đọc lại, vẫn lỗi thì bỏ thẻ. */
+async function alignedTake(
+  dir: string,
+  lines: Script["lines"],
+  speed: number,
+): Promise<{ joined: ReturnType<typeof joinTake>; take: AlignedTake }> {
+  const { generate, keepTags } = ttsFor(dir);
+  const segs = lines.map((l) => ({ id: pad2(l.frame), text: keepTags ? l.text : stripAudioTags(l.text) }));
   let joined = joinTake(segs);
   if (joined.text.length > MAX_TAKE_CHARS) {
     throw new Error(`Lời dài ${joined.text.length} ký tự, quá mức đọc một lần (${MAX_TAKE_CHARS}). Rút gọn SCRIPT.md.`);
   }
-  console.log(`… đọc MỘT LẦN ${segs.length} khung, ${joined.text.length} ký tự, tốc độ ${script.speed}`);
+  console.log(`… đọc MỘT LẦN ${segs.length} khung, ${joined.text.length} ký tự, tốc độ ${speed}`);
 
-  let take: AlignedTake | undefined;
   for (let attempt = 1; attempt <= TAKE_ATTEMPTS_WITH_TAGS; attempt++) {
-    const cand = await tts.generateAlignedTake(joined.text, { speed: script.speed });
+    const cand = await generate(joined.text, { speed });
     const spoken = findSpokenTags(joined.text, cand.charStartSec, cand.charEndSec);
-    if (!spoken.length) {
-      take = cand;
-      break;
-    }
+    if (!spoken.length) return { joined, take: cand };
     console.log(`⚠ model đọc to thẻ cảm xúc (${spoken.map((t) => t.literal).join(", ")}), đọc lại lần ${attempt}`);
   }
-  if (!take) {
-    console.log("⚠ bỏ thẻ cảm xúc rồi đọc lại, mất biểu cảm nhưng sạch");
-    joined = joinTake(script.lines.map((l) => ({ id: pad2(l.frame), text: stripAudioTags(l.text) })));
-    take = await tts.generateAlignedTake(joined.text, { speed: script.speed });
-  }
+  console.log("⚠ bỏ thẻ cảm xúc rồi đọc lại, mất biểu cảm nhưng sạch");
+  joined = joinTake(lines.map((l) => ({ id: pad2(l.frame), text: stripAudioTags(l.text) })));
+  return { joined, take: await generate(joined.text, { speed }) };
+}
 
+/** Cắt một khoảng của bản đọc thành NN.mp3: gọt quãng lặng dài, nối lặng cuối nếu có Pad. */
+async function cutLine(takePath: string, r: TakeRange, voiceDir: string, pad: number) {
+  const out = join(voiceDir, `${r.id}.mp3`);
+  const raw = join(voiceDir, `${r.id}-raw.mp3`);
+  await cutAudio(takePath, r.startSec, r.endSec, raw);
+  // Quãng nghỉ trên 0.3s thu về 0.3s. Chữ không bị tua nhanh.
+  const cuts = planCuts(await detectSilences(raw), await getDurationSec(raw));
+  await removeSpans(raw, cuts, out);
+  if (pad > 0) {
+    const tmp = join(voiceDir, `${r.id}-pad.mp3`);
+    await padSilence(out, pad, tmp);
+    renameSync(tmp, out);
+  }
+  console.log(`  khung ${r.id}: ${r.startSec.toFixed(2)}–${r.endSec.toFixed(2)}s, gọt ${cuts.length} quãng lặng${pad ? `, nối ${pad}s lặng` : ""}`);
+  return cuts;
+}
+
+async function readTake(script: Script, voiceDir: string, dir: string): Promise<void> {
+  const { joined, take } = await alignedTake(dir, script.lines, script.speed);
   const takePath = join(voiceDir, "_take.mp3");
   writeFileSync(takePath, take.audio);
-  const ranges = sliceRanges(joined.spans, take.charStartSec, take.charEndSec);
+  const ranges = sliceRanges(joined.spans, take.charStartSec, take.charEndSec, undefined, await getDurationSec(takePath));
   writeFileSync(
     join(voiceDir, "_take.json"),
     JSON.stringify({ text: joined.text, spans: joined.spans, ranges, charStartSec: take.charStartSec, charEndSec: take.charEndSec }),
   );
   const padBy = new Map(script.lines.map((l) => [pad2(l.frame), l.padSec]));
   for (const r of ranges) {
-    // Bản đọc ElevenLabs mới đè file giọng, nên mốc OmniVoice cũ của dòng này hết đúng.
+    // Bản đọc chung mới đè file giọng, nên mốc đọc lại riêng cũ của dòng này hết đúng.
     rmSync(join(voiceDir, `${r.id}.omnivoice.json`), { force: true });
-    const out = join(voiceDir, `${r.id}.mp3`);
-    const raw = join(voiceDir, `${r.id}-raw.mp3`);
-    await cutAudio(takePath, r.startSec, r.endSec, raw);
-    // Quãng nghỉ trên 0.3s thu về 0.3s. Chữ không bị tua nhanh.
-    const cuts = planCuts(await detectSilences(raw), await getDurationSec(raw));
-    await removeSpans(raw, cuts, out);
+    rmSync(lineRecordPath(voiceDir, Number(r.id)), { force: true });
+    const cuts = await cutLine(takePath, r, voiceDir, padBy.get(r.id) ?? 0);
     writeFileSync(join(voiceDir, `${r.id}.cuts.json`), JSON.stringify(cuts));
-    const pad = padBy.get(r.id) ?? 0;
-    if (pad > 0) {
-      const tmp = join(voiceDir, `${r.id}-pad.mp3`);
-      await padSilence(out, pad, tmp);
-      renameSync(tmp, out);
-    }
-    console.log(`  khung ${r.id}: ${r.startSec.toFixed(2)}–${r.endSec.toFixed(2)}s, gọt ${cuts.length} quãng lặng${pad ? `, nối ${pad}s lặng` : ""}`);
   }
+}
+
+/** Đọc lại vài dòng bằng ElevenLabs, chung một lượt. Ghi NN.mp3 và mốc riêng NN.line.json. */
+async function readLines(script: Script, only: readonly number[], voiceDir: string, dir: string): Promise<void> {
+  const frames = new Set(script.lines.map((l) => l.frame));
+  const bad = only.filter((f) => !frames.has(f));
+  if (bad.length) throw new Error(`--lines: SCRIPT.md không có khung ${bad.join(", ")}`);
+  const lines = script.lines.filter((l) => only.includes(l.frame));
+  const { joined, take } = await alignedTake(dir, lines, script.speed);
+  const takePath = join(voiceDir, "_lines.mp3");
+  writeFileSync(takePath, take.audio);
+  const ranges = sliceRanges(joined.spans, take.charStartSec, take.charEndSec, undefined, await getDurationSec(takePath));
+  for (const l of lines) {
+    const id = pad2(l.frame);
+    const r = ranges.find((x) => x.id === id)!;
+    const span = joined.spans.find((x) => x.id === id)!;
+    const cuts = await cutLine(takePath, r, voiceDir, l.padSec);
+    rmSync(join(voiceDir, `${id}-raw.mp3`), { force: true });
+    const text = joined.text.slice(span.lo, span.hi + 1);
+    const words = remapWords(wordsOfScene(text, span.lo, take.charStartSec, take.charEndSec, r.startSec), cuts);
+    const rec: LineRecord = {
+      provider: "elevenlabs",
+      text: l.text,
+      duration_s: Number((await getDurationSec(join(voiceDir, `${id}.mp3`))).toFixed(3)),
+      words: words.map((w) => ({ text: w.text, start: +w.s.toFixed(3), end: +w.e.toFixed(3) })),
+    };
+    rmSync(join(voiceDir, `${id}.omnivoice.json`), { force: true });
+    writeFileSync(lineRecordPath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
+  }
+  rmSync(takePath, { force: true });
 }
 
 main().catch((e) => {

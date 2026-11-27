@@ -191,6 +191,8 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only?: num
       asr_text: asr.text,
     };
     writeFileSync(omniLinePath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
+    // Bản đọc lại bằng ElevenLabs của dòng này (nếu có) hết đúng, và nó được ưu tiên khi đọc mốc.
+    rmSync(join(voiceDir, `${id}.line.json`), { force: true });
     byFrame.set(l.frame, toVoiceEntry(l.frame, path, rec));
     const g = genRes.items[id];
     console.log(
@@ -204,7 +206,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only?: num
   console.log(`✓ OmniVoice xong ${lines.length} dòng trong ${((Date.now() - t0) / 1000).toFixed(1)}s (nạp model ${genRes.load_s}s)`);
 }
 
-export function toVoiceEntry(frame: number, path: string, rec: OmniLineFile): VoiceEntry {
+export function toVoiceEntry(frame: number, path: string, rec: Pick<OmniLineFile, "duration_s" | "words">): VoiceEntry {
   return {
     frame,
     path,

@@ -31,6 +31,9 @@ nối các chương thành một tập 12 tới 18 phút.
   Hiệu ứng dựng bằng code chỉ bổ sung, không thay ba minh hoạ đó.
 - **Không dùng Higgsfield hay bất kỳ hình, video nào do AI tạo.** Không dùng Pexels, Pixabay, Videvo.
 - Mỗi clip, ảnh tải về ghi URL trang, giấy phép và ngày tải vào `SOURCES.md` của chương.
+- **Bản quay màn hình làm trên máy này không ghi nguồn, không ghi ngày trên khung** (phiên Claude Code,
+  bản quay trình duyệt trang demo tự dựng). Chỉ tư liệu bên thứ ba giữ dòng nguồn: tin tức, bài khoa học,
+  clip kho, code repo ở chương 5. Khung `video-frame.html` chiếu bản quay thì xoá hẳn dòng nguồn. Chốt 22/11/2026.
 - **Video nhúng nằm trong y ≤ 880 và x 130–1790.** Phụ đề y 900–1080 không được đè lên hình.
 - Ảnh chụp tin tức chụp hẹp tiêu đề và đoạn đang bình luận, ghi tên báo và ngày ở góc dưới,
   hiện 3 tới 6 giây đúng lúc lời đọc bình luận đoạn đó. Hình arXiv ghi "Tác giả và cộng sự, năm,

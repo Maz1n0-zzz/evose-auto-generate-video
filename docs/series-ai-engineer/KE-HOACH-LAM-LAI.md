@@ -101,3 +101,5 @@ Chốt thêm sau chặng A:
 5. Xưng hô: "mình" và "các bạn", nhắc Evose ở đầu và cuối tập?
 
 10. Chốt 22/11/2026: bỏ Cursor, toàn bộ phần "làm cùng mình" quay bằng Claude Code. Mazino không tự quay.
+
+11. Chốt 22/11/2026 21:xx: ElevenLabs hết quota. Phần giọng còn lại (tập 5 ch5-6, tập 6 ch2-6, các câu sửa lỗi) dùng OmniVoice chạy trên máy, clone giọng Nhật Phong. Mazino chấp nhận rủi ro giấy phép CC-BY-NC.

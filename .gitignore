@@ -16,3 +16,6 @@ assets/screenshot-*.png
 
 # Claude Code local settings (may contain secrets)
 .claude/settings.local.json
+
+# OmniVoice: venv và model (khoảng 8 GB), cài bằng scripts/omnivoice/setup.sh
+.omnivoice/

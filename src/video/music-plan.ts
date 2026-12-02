@@ -17,6 +17,9 @@ export const MUSIC_FADE_SEC = 2;
 /** Dòng storyboard của bản sinh nhạc bằng API cũ, nay không còn tác dụng. */
 const RETIRED_KEYS = ["music_prompt"] as const;
 
+/** Trần độ dài nhạc. Chặn số gõ nhầm làm ffmpeg ghi ra file hàng chục GB. */
+export const MAX_MUSIC_SEC = 600;
+
 export interface MusicPlan {
   track: string;
   lengthSec: number;
@@ -28,7 +31,7 @@ const field = (sb: string, key: string) => sb.match(new RegExp(`^${key}:\\s*(.+)
 
 export function musicPlan(storyboard: string, voiceTotalSec: number, library = MUSIC_LIBRARY): MusicPlan {
   const name = field(storyboard, "music_file") ?? DEFAULT_TRACK;
-  if (basename(name) !== name) {
+  if (basename(name) !== name || name === "." || name === "..") {
     throw new Error(`music_file chỉ nhận tên file trong ${library}, nhận "${name}"`);
   }
   const track = join(library, name);
@@ -36,10 +39,14 @@ export function musicPlan(storyboard: string, voiceTotalSec: number, library = M
     const have = existsSync(library) ? readdirSync(library).filter((f) => /\.(mp3|wav|m4a)$/i.test(f)).sort() : [];
     throw new Error(`không có bài "${name}" trong ${library}. Đang có: ${have.join(", ") || "(trống)"}`);
   }
-  const own = Number(field(storyboard, "music_length"));
+  const raw = field(storyboard, "music_length");
+  const own = raw === undefined ? undefined : Number(raw);
+  if (own !== undefined && !(Number.isFinite(own) && own > 0 && own <= MAX_MUSIC_SEC)) {
+    throw new Error(`music_length phải là số giây từ trên 0 tới ${MAX_MUSIC_SEC}, nhận "${raw}"`);
+  }
   return {
     track,
-    lengthSec: Math.round((own > 0 ? own : voiceTotalSec + 4) * 1000) / 1000,
+    lengthSec: Math.round((own ?? voiceTotalSec + 4) * 1000) / 1000,
     ignored: RETIRED_KEYS.filter((k) => field(storyboard, k) !== undefined),
   };
 }

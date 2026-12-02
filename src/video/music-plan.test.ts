@@ -36,6 +36,18 @@ describe("musicPlan", () => {
     expect(() => musicPlan("music_file: ../../.env.local", 10, lib)).toThrow(/chỉ nhận tên file/);
   });
 
+  test.each([".", ".."])("music_file %s bị chặn", (n) => {
+    expect(() => musicPlan(`music_file: ${n}`, 10, lib)).toThrow(/chỉ nhận tên file/);
+  });
+
+  test.each(["30s", "Infinity", "1e9", "601", "0", "-5"])("music_length %s không hợp lệ thì báo, không lặng lẽ bỏ qua", (v) => {
+    expect(() => musicPlan(`music_length: ${v}`, 10, lib)).toThrow(/music_length/);
+  });
+
+  test("music_length 600 là trần, vẫn nhận", () => {
+    expect(musicPlan("music_length: 600", 10, lib).lengthSec).toBe(600);
+  });
+
   test("music_prompt của bản cũ không còn tác dụng thì báo, không im lặng bỏ qua", () => {
     expect(musicPlan("music_prompt: epic trailer", 10, lib).ignored).toEqual(["music_prompt"]);
   });

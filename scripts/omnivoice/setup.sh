@@ -18,12 +18,14 @@ export HF_HOME="${OMNIVOICE_HF_HOME:-$HOME_DIR/hf}"
 CHECK_ONLY=0
 [ "${1:-}" = "--check" ] && CHECK_ONLY=1
 
+# Mỗi model ghim một commit, là đúng bản đã chạy và nghe thử ngày 02/12/2026. Chủ repo có đẩy
+# bản mới thì máy vẫn tải bản cũ. Đổi bản thì đổi SHA ở đây, rồi nghe lại trước khi commit.
 MODELS=(
-  "splendor1811/omnivoice-vietnamese"
-  "k2-fsa/OmniVoice"
-  "eustlb/higgs-audio-v2-tokenizer"
-  "mlx-community/whisper-large-v3-turbo"
-  "nguyenvulebinh/wav2vec2-base-vietnamese-250h"
+  "splendor1811/omnivoice-vietnamese@f70093f90d78a5b790ff0f066b3629ebcc33cb5d"
+  "k2-fsa/OmniVoice@3fc979d1cd72492cd679c5ac2611e0d7ac047ba1"
+  "eustlb/higgs-audio-v2-tokenizer@0e3a9177c2991016b8e5e17d23aa474ee665bef2"
+  "mlx-community/whisper-large-v3-turbo@a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb"
+  "nguyenvulebinh/wav2vec2-base-vietnamese-250h@69e9000591623e5a4fc2f502407860bcdc0de0b2"
 )
 
 ok()  { printf '  \033[32m✓\033[0m %s\n' "$1"; }
@@ -68,16 +70,32 @@ if [ -x "$PY" ]; then
   if [ "$CHECK_ONLY" = 0 ]; then
     echo "… tải model vào $HF_HOME (lần đầu khoảng 7 GB)"
     "$PY" - "${MODELS[@]}" <<'EOF'
+import os
 import sys
 from huggingface_hub import snapshot_download
-for m in sys.argv[1:]:
-    print(f"  tải {m}", flush=True)
-    snapshot_download(m)
+from huggingface_hub.constants import HF_HUB_CACHE
+
+# Chỉ tải file model cần. Bỏ ảnh, file mẫu, và bộ LM 4-gram của wav2vec2 mà pipeline không dùng.
+ALLOW = ["*.json", "*.safetensors", "*.bin", "*.txt", "*.jinja", "*.model", "*.md", "*LICENSE*"]
+for spec in sys.argv[1:]:
+    repo, sha = spec.split("@")
+    print(f"  tải {repo}@{sha[:7]}", flush=True)
+    snapshot_download(repo, revision=sha, allow_patterns=ALLOW)
+    # Lúc chạy model đọc offline qua refs/main, nên trỏ refs/main vào đúng bản đã ghim.
+    ref = os.path.join(HF_HUB_CACHE, "models--" + repo.replace("/", "--"), "refs", "main")
+    os.makedirs(os.path.dirname(ref), exist_ok=True)
+    with open(ref, "w") as f:
+        f.write(sha)
 EOF
   fi
-  for m in "${MODELS[@]}"; do
+  for spec in "${MODELS[@]}"; do
+    m="${spec%@*}" sha="${spec#*@}"
     d="$HF_HOME/hub/models--${m//\//--}"
-    [ -d "$d/snapshots" ] && ok "model $m" || bad "thiếu model $m" "Chạy: bash scripts/omnivoice/setup.sh"
+    if [ -d "$d/snapshots/$sha" ] && [ "$(cat "$d/refs/main" 2>/dev/null)" = "$sha" ]; then
+      ok "model $m@${sha:0:7}"
+    else
+      bad "thiếu model $m đúng bản ${sha:0:7}" "Chạy: bash scripts/omnivoice/setup.sh"
+    fi
   done
 fi
 
@@ -85,12 +103,18 @@ if [ "$FAILED" = 0 ] && [ "$CHECK_ONLY" = 0 ]; then
   echo "… đọc thử một câu"
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  cat > "$TMP/job.json" <<EOF
-{"model": "splendor1811/omnivoice-vietnamese",
- "ref_wav": "$REPO/voices/nhat-phong/ref.wav",
- "ref_text": $("$PY" -c 'import json,sys; print(json.dumps(open(sys.argv[1]).read().strip()))' "$REPO/voices/nhat-phong/ref.txt"),
- "steps": 32, "speed": 1.06,
- "items": [{"id": "thu", "text": "Xin chào, đây là giọng đọc thử.", "out": "$TMP/thu.wav"}]}
+  # Dựng JSON bằng json.dumps, để đường dẫn có dấu nháy hay dấu \ không làm hỏng file.
+  "$PY" - "$REPO" "$TMP" > "$TMP/job.json" <<'EOF'
+import json, os, sys
+repo, tmp = sys.argv[1:]
+voice = os.path.join(repo, "voices", "nhat-phong")
+print(json.dumps({
+    "model": "splendor1811/omnivoice-vietnamese",
+    "ref_wav": os.path.join(voice, "ref.wav"),
+    "ref_text": open(os.path.join(voice, "ref.txt"), encoding="utf-8").read().strip(),
+    "steps": 32, "speed": 1.06,
+    "items": [{"id": "thu", "text": "Xin chào, đây là giọng đọc thử.", "out": os.path.join(tmp, "thu.wav")}],
+}, ensure_ascii=False))
 EOF
   HF_HUB_OFFLINE=1 "$PY" "$REPO/scripts/omnivoice/omnivoice_lines.py" gen "$TMP/job.json" "$TMP/res.json" 2>/dev/null
   [ -s "$TMP/thu.wav" ] && ok "đọc thử được một câu" || bad "đọc thử không ra tiếng" "Xem log bằng cách chạy lại không có 2>/dev/null"

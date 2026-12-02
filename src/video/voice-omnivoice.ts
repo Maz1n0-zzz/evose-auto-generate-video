@@ -26,7 +26,7 @@ import {
   removeSpans,
 } from "../assets/audio-tools.js";
 import { alignWords, scriptTokens, type AlignStats } from "../tts/omnivoice-align.js";
-import { splitSentences, spokenText, unsettledWords } from "../tts/doc-viet.js";
+import { looksVietnamese, splitSentences, spokenText, unsettledWords } from "../tts/doc-viet.js";
 import { planCuts } from "../timing/word-timing.js";
 import { stripAudioTags } from "../utils/audio-tags.js";
 import { REPO_ROOT, readAudioMeta, writeAudioMeta, type VoiceEntry } from "./lib.js";
@@ -230,6 +230,12 @@ export interface VoiceOptions {
 }
 
 export async function voiceWithOmniVoice(dir: string, script: Script, only: readonly number[], opts: VoiceOptions = {}): Promise<void> {
+  if (!looksVietnamese(script.lines.map((l) => l.text).join(" "))) {
+    throw new Error(
+      "lời đọc trong SCRIPT.md không phải tiếng Việt. Giọng Nhật Phong chỉ đọc tiếng Việt " +
+        "(model, Whisper và CTC đều là bản tiếng Việt), đọc tiếng Anh sẽ ra giọng hỏng mà không phép kiểm nào báo.",
+    );
+  }
   const setup = omnivoiceSetup();
   const voiceDir = join(dir, "assets", "voice");
   const cauDir = join(voiceDir, "_cau");

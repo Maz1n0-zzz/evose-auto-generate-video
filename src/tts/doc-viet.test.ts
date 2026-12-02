@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PAUSE_SEC, splitSentences, spokenText, unsettledWords } from "./doc-viet.js";
+import { PAUSE_SEC, looksVietnamese, splitSentences, spokenText, unsettledWords } from "./doc-viet.js";
 
 describe("spokenText: chỉ đổi chữ đưa vào model", () => {
   test("Agent đọc là Ây jần, không phải Ây-gent (bị đọc thành 'ờ gen')", () => {
@@ -76,5 +76,19 @@ describe("unsettledWords: chữ tiếng Anh chưa có cách phiên âm chốt", 
 
   test("chữ đã có trong bảng phiên âm của dự án thì không báo", () => {
     expect(unsettledWords("Qwen và GLM", { Qwen: "Quen" })).toEqual(["GLM"]);
+  });
+});
+
+describe("looksVietnamese: giọng Nhật Phong chỉ đọc tiếng Việt", () => {
+  test("lời tiếng Việt, kể cả có tên tiếng Anh xen vào", () => {
+    expect(looksVietnamese("Evose hỗ trợ đa model AI như Claude, ChatGPT và Gemini cho doanh nghiệp.")).toBe(true);
+  });
+
+  test("lời tiếng Anh của video WTC thì không", () => {
+    expect(looksVietnamese("Bitcoin broke above the weekly supply zone and buyers are now in control of the trend.")).toBe(false);
+  });
+
+  test("lời quá ngắn thì không đủ căn cứ, cho qua", () => {
+    expect(looksVietnamese("OK.")).toBe(true);
   });
 });

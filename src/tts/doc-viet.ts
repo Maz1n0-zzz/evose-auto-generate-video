@@ -103,3 +103,16 @@ export function unsettledWords(text: string, extra: Readonly<Record<string, stri
   }
   return found.sort((a, b) => a.at - b.at).map((f) => f.word);
 }
+
+/** Dấu tiếng Việt. Câu tiếng Việt thật có dấu ở phần lớn âm tiết. */
+const VI_MARK = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/**
+ * Lời có phải tiếng Việt không. Model đọc, Whisper và CTC đều là bản tiếng Việt, nên lời tiếng
+ * Anh vẫn ra file mà giọng hỏng, không phép kiểm nào báo. Dưới 8 âm tiết thì không đủ căn cứ.
+ */
+export function looksVietnamese(text: string): boolean {
+  const syl = stripAudioTags(text).toLowerCase().match(/[\p{L}]+/gu) ?? [];
+  if (syl.length < 8) return true;
+  return syl.filter((w) => VI_MARK.test(w)).length / syl.length >= 0.2;
+}

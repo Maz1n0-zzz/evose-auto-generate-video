@@ -91,7 +91,8 @@ export function readNumberVi(n: number): string[] {
   return out;
 }
 
-function readNumeral(raw: string): string[] {
+/** Một cụm số kiểu 130, 1.000, 2,61 thành âm tiết. */
+export function readNumeral(raw: string): string[] {
   if (/^\d{1,3}([.,]\d{3})+$/.test(raw)) return readNumberVi(Number(raw.replace(/[.,]/g, "")));
   const dec = /^(\d+)[.,](\d{1,2})$/.exec(raw);
   if (dec) {

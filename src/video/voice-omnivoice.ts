@@ -2,12 +2,19 @@
  * Giọng đọc của `npm run video:voice`: OmniVoice chạy trên máy, clone giọng Nhật Phong
  * từ voices/nhat-phong bằng bản fine-tune tiếng Việt.
  *
- * Mỗi dòng SCRIPT đọc riêng (OmniVoice không nối ngữ điệu giữa các lần gọi). Mốc chữ lấy
- * từ mlx-whisper rồi khớp ngược về lời SCRIPT (omnivoice-align.ts). Ghi assets/voice/NN.mp3,
- * NN.omnivoice.json, audio_meta.json voices[] và .hyperframes/words.txt.
+ * Quy trình chốt 27/11/2026, sau hai vòng bản xuất bị chê "hụt" và "cà lăm":
+ *   1. Tách mỗi dòng thành từng câu, đổi sang chữ đọc (doc-viet.ts).
+ *   2. Mỗi câu sinh vài bản (mặc định 4), lưu theo hash chữ đọc nên sửa một câu
+ *      không làm lệch file của câu khác.
+ *   3. Whisper và CTC nghe từng bản, chấm điểm (scripts/omnivoice/cham.py), lấy bản cao
+ *      nhất, cắt chỗ ngắt giữa câu, ghép các câu thành dòng.
+ *   4. Gọt lặng, kéo về mức to đích, xuất NN.mp3. Không tăng tốc giọng.
+ *   5. Mốc chữ lấy từ mlx-whisper rồi khớp ngược về lời SCRIPT (omnivoice-align.ts).
+ *   6. CTC nghe lại bản xuất. Còn chỗ vấp thì báo, kèm lệnh đọc lại.
  */
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -18,12 +25,14 @@ import {
   measureLoudness,
   removeSpans,
 } from "../assets/audio-tools.js";
-import { alignWords, scriptTokens, textForOmniVoice, type AlignStats } from "../tts/omnivoice-align.js";
+import { alignWords, scriptTokens, type AlignStats } from "../tts/omnivoice-align.js";
+import { splitSentences, spokenText, unsettledWords } from "../tts/doc-viet.js";
 import { planCuts } from "../timing/word-timing.js";
+import { stripAudioTags } from "../utils/audio-tags.js";
 import { REPO_ROOT, readAudioMeta, writeAudioMeta, type VoiceEntry } from "./lib.js";
 import type { Script } from "./parse.js";
 
-/** Mức to từng dòng trước khi ghép. Đo trên các chương ElevenLabs tập 5: -16,4 tới -16,7 LUFS. */
+/** Mức to từng dòng trước khi ghép, khớp mức các video đã giao (-16,4 tới -16,7 LUFS). */
 export const OMNIVOICE_TARGET_LUFS = -16.5;
 /** Lặng nối cuối mỗi dòng, để chữ cuối không bị cắt khi ghép cảnh. */
 const TAIL_SILENCE_SEC = 0.2;
@@ -38,7 +47,10 @@ export interface OmniVoiceSetup {
   refText: string;
   model: string;
   asrModel: string;
+  ctcModel: string;
   steps: number;
+  /** Số bản sinh cho mỗi câu để chọn. */
+  variants: number;
 }
 
 /** Giọng mặc định nằm trong repo. Đổi giọng bằng OMNIVOICE_REF_WAV và OMNIVOICE_REF_TEXT. */
@@ -53,8 +65,13 @@ export function omnivoiceSetup(env: NodeJS.ProcessEnv = process.env): OmniVoiceS
     refText: env.OMNIVOICE_REF_TEXT ?? join(DEFAULT_VOICE_DIR, "ref.txt"),
     model: env.OMNIVOICE_MODEL ?? "splendor1811/omnivoice-vietnamese",
     asrModel: env.OMNIVOICE_ASR_MODEL ?? "mlx-community/whisper-large-v3-turbo",
+    ctcModel: env.OMNIVOICE_CTC_MODEL ?? "nguyenvulebinh/wav2vec2-base-vietnamese-250h",
     steps: Number(env.OMNIVOICE_STEPS ?? 32),
+    variants: Number(env.OMNIVOICE_VARIANTS ?? 4),
   };
+  if (!Number.isInteger(s.variants) || s.variants < 1) {
+    throw new Error(`OMNIVOICE_VARIANTS phải là số nguyên từ 1 trở lên, nhận "${env.OMNIVOICE_VARIANTS}"`);
+  }
   for (const [what, p] of [["python của venv OmniVoice", s.python], ["ref.wav", s.refWav], ["ref.txt", s.refText]] as const) {
     if (!existsSync(p)) {
       throw new Error(`OmniVoice: không thấy ${what} ở ${p}. Cài bằng: bash scripts/omnivoice/setup.sh (hoặc đặt OMNIVOICE_HOME)`);
@@ -63,7 +80,9 @@ export function omnivoiceSetup(env: NodeJS.ProcessEnv = process.env): OmniVoiceS
   return s;
 }
 
-function runPy(setup: OmniVoiceSetup, mode: "gen" | "asr", job: object, workDir: string): Promise<unknown> {
+type PyMode = "gen" | "pick" | "asr" | "check";
+
+function runPy(setup: OmniVoiceSetup, mode: PyMode, job: object, workDir: string): Promise<unknown> {
   const jobPath = join(workDir, `_omni-${mode}-job.json`);
   const outPath = join(workDir, `_omni-${mode}-result.json`);
   writeFileSync(jobPath, JSON.stringify(job));
@@ -93,9 +112,9 @@ function ffmpeg(args: string[]): Promise<void> {
 }
 
 /**
- * Wav thô của OmniVoice thành NN.mp3: gọt lặng đầu và đuôi (ngưỡng -50 dB để giữ
- * phần tắt dần của chữ cuối), fade 30 ms ở đuôi tiếng, thu quãng nghỉ dài về
- * 0,3 s như đường ElevenLabs, kéo về mức to đích, rồi nối lặng cuối dòng.
+ * Wav đã ghép thành NN.mp3: gọt lặng đầu và đuôi (ngưỡng -50 dB để giữ phần tắt dần của
+ * chữ cuối), fade 30 ms ở đuôi tiếng, thu quãng nghỉ dài về 0,3 s, kéo về mức to đích,
+ * rồi nối lặng cuối dòng. Xuất 44,1 kHz, vì loudnorm tự đẩy file lên 96 kHz nếu để mặc.
  */
 async function finishLine(rawWav: string, out: string, padSec: number, tmp: string): Promise<{ lufs: number; speechEnd: number }> {
   const trimmed = `${tmp}-trim.wav`;
@@ -121,6 +140,16 @@ async function finishLine(rawWav: string, out: string, padSec: number, tmp: stri
   return { lufs: (await measureLoudness(out)).integratedLufs, speechEnd };
 }
 
+/** Kết quả chấm của một câu, do cham.py trả về. */
+export interface PartReport {
+  chon: string;
+  diem: number;
+  thieu: string[];
+  vap: string[];
+  lang_ms: number;
+  nghe: string;
+}
+
 export interface OmniLineFile {
   provider: "omnivoice";
   model: string;
@@ -129,6 +158,12 @@ export interface OmniLineFile {
   words: { text: string; start: number; end: number }[];
   stats: AlignStats;
   asr_text: string;
+  /** Chữ thật sự đưa vào model, từng câu. */
+  spoken?: string[];
+  /** Bản được chọn và điểm của từng câu. */
+  parts?: PartReport[];
+  /** Cờ vấp CTC nghe được trên chính bản xuất NN.mp3. Rỗng là sạch. */
+  check?: string[];
 }
 
 export function omniLinePath(voiceDir: string, frame: number): string {
@@ -151,35 +186,111 @@ export function staleOmniLines(voiceDir: string, lines: Script["lines"]): number
     .map((l) => l.frame);
 }
 
+/**
+ * Bảng phiên âm riêng của một video: `<dir>/phat-am.json`, dạng {"Qwen": "Quen"}.
+ * Áp trước bảng mặc định. Dùng để chốt chữ tiếng Anh mà máy báo là còn đọc lệch.
+ */
+export function readPronunciations(dir: string): Record<string, string> {
+  const p = join(dir, "phat-am.json");
+  if (!existsSync(p)) return {};
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(p, "utf8"));
+  } catch (e) {
+    throw new Error(`phat-am.json hỏng cú pháp JSON: ${e instanceof Error ? e.message : e}`);
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error('phat-am.json phải là một object, ví dụ {"Qwen": "Quen"}');
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v !== "string" || !v.trim()) throw new Error(`phat-am.json: cách đọc của "${k}" phải là chuỗi khác rỗng`);
+  }
+  return raw as Record<string, string>;
+}
+
+export interface PlannedPart {
+  orig: string;
+  spoken: string;
+  pauseSec: number;
+  /** Tên file theo hash chữ đọc và tốc độ, nên sửa một câu không làm lệch file câu khác. */
+  hash: string;
+}
+
+/** Một dòng SCRIPT thành các câu sẽ sinh riêng. Phép tính thuần, không chạm file. */
+export function planLine(text: string, speed: number, extra: Readonly<Record<string, string>> = {}): PlannedPart[] {
+  return splitSentences(text).map((p) => {
+    const spoken = spokenText(p.text, extra);
+    const hash = "t" + createHash("md5").update(`${spoken}|${speed}`).digest("hex").slice(0, 8);
+    // Whisper so với lời gốc, nhưng thẻ cảm xúc không được đọc lên nên phải bỏ khỏi lời gốc.
+    return { orig: stripAudioTags(p.text), spoken, pauseSec: p.pauseSec, hash };
+  });
+}
+
 export interface VoiceOptions {
   /** Bỏ các bản câu đã sinh trước, sinh mới hết. Bật khi đọc lại bằng --lines. */
   fresh?: boolean;
 }
 
-export async function voiceWithOmniVoice(dir: string, script: Script, only: readonly number[], _opts: VoiceOptions = {}): Promise<void> {
+export async function voiceWithOmniVoice(dir: string, script: Script, only: readonly number[], opts: VoiceOptions = {}): Promise<void> {
   const setup = omnivoiceSetup();
   const voiceDir = join(dir, "assets", "voice");
-  mkdirSync(voiceDir, { recursive: true });
+  const cauDir = join(voiceDir, "_cau");
+  mkdirSync(cauDir, { recursive: true });
   const frames = new Set(script.lines.map((l) => l.frame));
   const bad = only.filter((f) => !frames.has(f));
   if (bad.length) throw new Error(`--lines: SCRIPT.md không có khung ${bad.join(", ")}`);
   const lines = script.lines.filter((l) => only.includes(l.frame));
+  const extra = readPronunciations(dir);
   const t0 = Date.now();
-  console.log(`… OmniVoice (${setup.model}, ${setup.steps} bước) đọc ${lines.length} dòng: ${lines.map((l) => l.frame).join(", ")}`);
 
-  const genRes = (await runPy(setup, "gen", {
-    model: setup.model,
-    ref_wav: setup.refWav,
-    ref_text: readFileSync(setup.refText, "utf8").trim(),
-    steps: setup.steps,
-    speed: script.speed,
-    items: lines.map((l) => ({ id: pad2(l.frame), text: textForOmniVoice(l.text), out: join(voiceDir, `${pad2(l.frame)}-omni.wav`) })),
-  }, voiceDir)) as { load_s: number; items: Record<string, { gen_s: number; audio_s: number }> };
+  const plans = new Map(lines.map((l) => [l.frame, planLine(l.text, script.speed, extra)]));
+  const unsettled = [...new Set(lines.flatMap((l) => unsettledWords(l.text, extra)))];
+  const variant = (h: string, v: number) => join(cauDir, `${h}_v${v}.wav`);
+  const genItems: { id: string; text: string; out: string }[] = [];
+  const seen = new Set<string>();
+  for (const part of [...plans.values()].flat()) {
+    if (seen.has(part.hash)) continue;
+    seen.add(part.hash);
+    for (let v = 0; v < setup.variants; v++) {
+      if (opts.fresh) rmSync(variant(part.hash, v), { force: true });
+      if (!existsSync(variant(part.hash, v))) genItems.push({ id: `${part.hash}_v${v}`, text: part.spoken, out: variant(part.hash, v) });
+    }
+  }
+  console.log(
+    `… OmniVoice (${setup.model}, ${setup.steps} bước) đọc ${lines.length} dòng, ${seen.size} câu, ` +
+      `${setup.variants} bản mỗi câu, cần sinh ${genItems.length} bản`,
+  );
+  if (genItems.length) {
+    await runPy(setup, "gen", {
+      model: setup.model,
+      ref_wav: setup.refWav,
+      ref_text: readFileSync(setup.refText, "utf8").trim(),
+      steps: setup.steps,
+      speed: script.speed,
+      items: genItems,
+    }, voiceDir);
+  }
+
+  console.log("… nghe từng bản bằng Whisper và CTC, chọn bản tốt nhất mỗi câu");
+  const picked = (await runPy(setup, "pick", {
+    asr_model: setup.asrModel,
+    ctc_model: setup.ctcModel,
+    items: lines.map((l) => ({
+      id: pad2(l.frame),
+      out: join(voiceDir, `${pad2(l.frame)}-omni.wav`),
+      parts: plans.get(l.frame)!.map((p) => ({
+        orig: p.orig,
+        spoken: p.spoken,
+        pause: p.pauseSec,
+        cands: Array.from({ length: setup.variants }, (_, v) => variant(p.hash, v)),
+      })),
+    })),
+  }, voiceDir)) as Record<string, PartReport[]>;
 
   const fin = new Map<number, { lufs: number; speechEnd: number }>();
   for (const l of lines) {
     const id = pad2(l.frame);
-    fin.set(l.frame, await finishLine(join(voiceDir, `${id}-omni.wav`), join(voiceDir, `${id}.mp3`), l.padSec, join(voiceDir, `_${id}`)));
+    const raw = join(voiceDir, `${id}-omni.wav`);
+    fin.set(l.frame, await finishLine(raw, join(voiceDir, `${id}.mp3`), l.padSec, join(voiceDir, `_${id}`)));
+    rmSync(raw, { force: true });
   }
 
   const asrRes = (await runPy(setup, "asr", {
@@ -187,8 +298,19 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
     items: lines.map((l) => ({ id: pad2(l.frame), path: join(voiceDir, `${pad2(l.frame)}.mp3`) })),
   }, voiceDir)) as Record<string, { text: string; words: [string, number, number][] }>;
 
+  console.log("… CTC nghe lại bản xuất");
+  const checked = (await runPy(setup, "check", {
+    ctc_model: setup.ctcModel,
+    items: lines.map((l) => ({
+      id: pad2(l.frame),
+      spoken: plans.get(l.frame)!.map((p) => p.spoken).join(" "),
+      path: join(voiceDir, `${pad2(l.frame)}.mp3`),
+    })),
+  }, voiceDir)) as Record<string, string[]>;
+
   const meta = readAudioMeta(dir);
   const byFrame = new Map(meta.voices.map((v) => [v.frame, v]));
+  const problems: string[] = [];
   for (const l of lines) {
     const id = pad2(l.frame);
     const path = `assets/voice/${id}.mp3`;
@@ -201,6 +323,8 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
       asr.words.map(([text, start, end]) => ({ text, start, end })),
       { start: Math.min(firstAsr, 0.1), end: f.speechEnd },
     );
+    const parts = picked[id] ?? [];
+    const check = checked[id] ?? [];
     const rec: OmniLineFile = {
       provider: "omnivoice",
       model: setup.model,
@@ -209,21 +333,38 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
       words: words.map((w) => ({ text: w.text, start: +w.s.toFixed(3), end: +w.e.toFixed(3) })),
       stats,
       asr_text: asr.text,
+      spoken: plans.get(l.frame)!.map((p) => p.spoken),
+      parts,
+      check,
     };
     writeFileSync(omniLinePath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
     // Mốc của bản đọc cũ (ElevenLabs) hết đúng, và readLineRecord ưu tiên nó nên phải xoá.
     rmSync(join(voiceDir, `${id}.line.json`), { force: true });
     byFrame.set(l.frame, toVoiceEntry(l.frame, path, rec));
-    const g = genRes.items[id];
+    const missing = parts.flatMap((p) => p.thieu);
     console.log(
-      `  khung ${id}: ${dur}s, sinh ${g?.gen_s ?? "?"}s, ${f.lufs.toFixed(1)} LUFS, mốc chữ khớp ${stats.matched}` +
-        ` / sai mặt chữ ${stats.substituted} / chia đều ${stats.interpolated}`,
+      `  khung ${id}: ${dur}s, ${f.lufs.toFixed(1)} LUFS, ${parts.length} câu` +
+        (check.length ? `, VẤP: ${check.join("; ")}` : ", CTC sạch") +
+        (missing.length > 1 ? `, Whisper báo thiếu: ${missing.join(" ")}` : ""),
     );
+    if (check.length) problems.push(id);
   }
   const voices = [...byFrame.values()].sort((a, b) => a.frame - b.frame);
   writeAudioMeta(dir, { ...meta, voices });
   writeWordsTable(dir, voices);
-  console.log(`✓ OmniVoice xong ${lines.length} dòng trong ${((Date.now() - t0) / 1000).toFixed(1)}s (nạp model ${genRes.load_s}s)`);
+  rmSync(join(voiceDir, "_take.json"), { force: true });
+
+  console.log(`✓ OmniVoice xong ${lines.length} dòng trong ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  if (unsettled.length) {
+    console.log(
+      `⚠ chữ tiếng Anh model còn đọc lệch: ${unsettled.join(", ")}. ` +
+        `Chốt cách đọc trong ${join(dir, "phat-am.json")} (ví dụ {"Qwen": "Quen"}) rồi đọc lại các dòng đó.`,
+    );
+  }
+  if (problems.length) {
+    console.log(`⚠ bản xuất còn chỗ vấp ở khung ${problems.join(", ")}. Đọc lại: npm run video:voice -- ${dir} --lines ${problems.map(Number).join(",")}`);
+  }
+  console.log("· Máy đã nghe bằng Whisper và CTC. Người làm video vẫn phải nghe lại bằng tai trước khi giao.");
 }
 
 export function toVoiceEntry(frame: number, path: string, rec: Pick<OmniLineFile, "duration_s" | "words">): VoiceEntry {

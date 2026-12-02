@@ -52,7 +52,15 @@ if [ "$CHECK_ONLY" = 0 ] && [ ! -x "$PY" ]; then
 fi
 if [ "$CHECK_ONLY" = 0 ]; then
   echo "… cài thư viện (lần đầu mất vài phút)"
-  "$PY" -m pip install -q -r "$REPO/scripts/omnivoice/requirements.txt"
+  REQ="$REPO/scripts/omnivoice/requirements.txt"
+  # Venv dựng bằng uv không có pip, nên cài qua uv. Không có uv thì bật pip có sẵn của Python.
+  if "$PY" -m pip --version >/dev/null 2>&1; then
+    "$PY" -m pip install -q -r "$REQ"
+  elif command -v uv >/dev/null; then
+    uv pip install -q --python "$PY" -r "$REQ"
+  else
+    "$PY" -m ensurepip -q && "$PY" -m pip install -q -r "$REQ"
+  fi
 fi
 [ -x "$PY" ] && ok "venv $VENV" || bad "chưa có venv" "Chạy: bash scripts/omnivoice/setup.sh"
 

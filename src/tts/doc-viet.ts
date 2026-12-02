@@ -1,0 +1,105 @@
+/**
+ * Lời SCRIPT thành chữ đọc cho OmniVoice, giọng Nhật Phong.
+ *
+ * Mỗi luật ở đây đến từ một lần bản xuất bị chê, ghi lại trong
+ * `.claude/skills/create-video/references/giong-omnivoice.md`. Chỉ đổi chữ đưa vào model,
+ * lời trong SCRIPT.md giữ nguyên, và Whisper vẫn so với lời gốc.
+ */
+
+import { stripAudioTags } from "../utils/audio-tags.js";
+import { readNumberVi, readNumeral } from "./omnivoice-align.js";
+
+/** Khoảng lặng chèn sau mỗi phần khi ghép các câu của một dòng. */
+export const PAUSE_SEC = { comma: 0.2, sentence: 0.35 } as const;
+
+/**
+ * Cách đọc đã chốt. Thứ tự có nghĩa: evose.ai phải đổi trước khi chữ số và dấu chấm bị đụng.
+ * "Ây-gent" bị đọc thành "ờ gen", nên Agent viết là "Ây jần" (chốt 26/11/2026).
+ */
+const DEFAULT_RULES: readonly [RegExp, string][] = [
+  [/\bevose\.ai\b/gi, "Evose chấm ây ai"],
+  [/\bagents?\b/gi, "Ây jần"],
+  [/\bbio\b/gi, "bai ô"],
+  [/\bMCP\b/g, "em xi pi"],
+  [/\bASML\b/g, "ây ét em eo"],
+  [/\bEUV\b/g, "I iu vi"],
+  [/\bCEO\b/g, "xi i ô"],
+];
+
+/**
+ * Chữ tiếng Anh model còn đọc lệch mà chưa có cách viết chốt (Evose ra "Evos", model ra
+ * "Modo"). Gặp thì báo người làm video, để họ chốt cách đọc trong phat-am.json.
+ */
+const UNSETTLED = ["lead", "deal", "Sales", "Evose", "nháp", "model", "Qwen", "GLM", "eBPF"];
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Ranh giới chữ có tính cả chữ cái tiếng Việt, vì \b của JS chỉ hiểu chữ ASCII. */
+const wordRe = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, flags + "u");
+
+const say = (parts: string[]) => parts.join(" ");
+
+/**
+ * Lời của một dòng SCRIPT thành chữ đưa vào model.
+ * @param extra bảng phiên âm riêng của dự án (`phat-am.json`), áp trước bảng mặc định.
+ */
+export function spokenText(text: string, extra: Readonly<Record<string, string>> = {}): string {
+  let s = stripAudioTags(text);
+  for (const [from, to] of Object.entries(extra)) s = s.replace(wordRe(from, "g"), to);
+  for (const [re, to] of DEFAULT_RULES) s = s.replace(re, to);
+  // Ngoặc đơn thành hai dấu phẩy. Không thêm chữ nối, vì chữ nào cũng có lúc đổi nghĩa câu.
+  s = s.replace(/\s*\(([^)]*)\)\s*([.!?…])/g, ", $1$2").replace(/\s*\(([^)]*)\)/g, ", $1,");
+  s = s.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g, (_, d, m, y) =>
+    say([...readNumberVi(Number(d)), "tháng", ...readNumberVi(Number(m)), ...(y ? ["năm", ...readNumberVi(Number(y))] : [])]),
+  );
+  s = s.replace(/(\d+(?:[.,]\d+)*)\s?%/g, (_, n) => say([...readNumeral(n), "phần", "trăm"]));
+  s = s.replace(/\d+(?:[.,]\d+)*/g, (n) => say(readNumeral(n)));
+  return s.replace(/,\s*,/g, ",").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+export interface SentencePart {
+  text: string;
+  /** Lặng chèn sau phần này khi ghép lại thành dòng. */
+  pauseSec: number;
+}
+
+/** Đoạn ngắn trước dấu phẩy mà có chữ viết hoa kiểu tên riêng: "Gemini", "ChatGPT hay Claude". */
+const isNameLike = (seg: string) => {
+  const words = seg.trim().split(/\s+/);
+  return words.length <= 3 && words.some((w) => /^[A-Z][A-Za-z0-9]*[A-Z0-9]?[a-zA-Z0-9]*$/.test(w) && /[A-Z]/.test(w));
+};
+
+/**
+ * Tách một dòng thành từng phần để sinh riêng. Đọc nhiều câu một lần thì model nuốt cả cụm
+ * (chốt 25/11). Chuỗi tên thương hiệu cũng tách mỗi tên một phần, vì đọc liền
+ * "Gemini, ChatGPT hay Claude" thì model bỏ hẳn Gemini ở cả ba bản (chốt 27/11).
+ */
+export function splitSentences(text: string): SentencePart[] {
+  const sentences = text.trim().split(/(?<=[.!?…])\s+/).filter((s) => s.trim());
+  const out: SentencePart[] = [];
+  for (const sentence of sentences) {
+    const segs = sentence.split(/(?<=,)\s+/);
+    let cur = "";
+    segs.forEach((seg, i) => {
+      cur = cur ? `${cur} ${seg}` : seg;
+      const last = i === segs.length - 1;
+      if (last) out.push({ text: cur.trim(), pauseSec: PAUSE_SEC.sentence });
+      else if (isNameLike(seg.replace(/,$/, ""))) {
+        out.push({ text: cur.trim(), pauseSec: PAUSE_SEC.comma });
+        cur = "";
+      }
+    });
+  }
+  return out;
+}
+
+/** Chữ trong lời mà model còn đọc lệch và dự án chưa chốt cách đọc. Mỗi chữ báo một lần. */
+export function unsettledWords(text: string, extra: Readonly<Record<string, string>> = {}): string[] {
+  const settled = new Set(Object.keys(extra).map((k) => k.toLowerCase()));
+  const found: { word: string; at: number }[] = [];
+  for (const w of UNSETTLED) {
+    if (settled.has(w.toLowerCase())) continue;
+    const m = wordRe(w, "i").exec(text);
+    if (m) found.push({ word: w, at: m.index });
+  }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.word);
+}

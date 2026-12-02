@@ -13,11 +13,11 @@ import { readNumberVi, readNumeral } from "./omnivoice-align.js";
 export const PAUSE_SEC = { comma: 0.2, sentence: 0.35 } as const;
 
 /**
- * Cách đọc đã chốt. Thứ tự có nghĩa: evose.ai phải đổi trước khi chữ số và dấu chấm bị đụng.
- * "Ây-gent" bị đọc thành "ờ gen", nên Agent viết là "Ây jần" (chốt 26/11/2026).
+ * Cách đọc đã chốt. "Ây-gent" bị đọc thành "ờ gen", nên Agent viết là "Ây jần" (chốt 26/11/2026).
+ * Cách đọc riêng của một thương hiệu (tên miền, tên sản phẩm) nằm ở `phat-am.json` gốc repo,
+ * không nằm ở đây.
  */
 const DEFAULT_RULES: readonly [RegExp, string][] = [
-  [/\bevose\.ai\b/gi, "Evose chấm ây ai"],
   [/\bagents?\b/gi, "Ây jần"],
   [/\bbio\b/gi, "bai ô"],
   [/\bMCP\b/g, "em xi pi"],
@@ -27,10 +27,10 @@ const DEFAULT_RULES: readonly [RegExp, string][] = [
 ];
 
 /**
- * Chữ tiếng Anh model còn đọc lệch mà chưa có cách viết chốt (Evose ra "Evos", model ra
- * "Modo"). Gặp thì báo người làm video, để họ chốt cách đọc trong phat-am.json.
+ * Chữ tiếng Anh model còn đọc lệch mà chưa có cách viết chốt (model ra "Modo"). Chữ riêng
+ * của thương hiệu thì liệt kê ở khoá `_chua_chot` của phat-am.json. Gặp thì báo người làm video, để họ chốt cách đọc trong phat-am.json.
  */
-const UNSETTLED = ["lead", "deal", "Sales", "Evose", "nháp", "model", "Qwen", "GLM", "eBPF"];
+const UNSETTLED = ["lead", "deal", "Sales", "nháp", "model", "Qwen", "GLM", "eBPF"];
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Ranh giới chữ có tính cả chữ cái tiếng Việt, vì \b của JS chỉ hiểu chữ ASCII. */
@@ -92,11 +92,18 @@ export function splitSentences(text: string): SentencePart[] {
   return out;
 }
 
-/** Chữ trong lời mà model còn đọc lệch và dự án chưa chốt cách đọc. Mỗi chữ báo một lần. */
-export function unsettledWords(text: string, extra: Readonly<Record<string, string>> = {}): string[] {
+/**
+ * Chữ trong lời mà model còn đọc lệch và dự án chưa chốt cách đọc. Mỗi chữ báo một lần.
+ * @param more chữ chưa chốt thêm vào danh sách mặc định (khoá `_chua_chot` của phat-am.json)
+ */
+export function unsettledWords(
+  text: string,
+  extra: Readonly<Record<string, string>> = {},
+  more: readonly string[] = [],
+): string[] {
   const settled = new Set(Object.keys(extra).map((k) => k.toLowerCase()));
   const found: { word: string; at: number }[] = [];
-  for (const w of UNSETTLED) {
+  for (const w of new Set([...UNSETTLED, ...more])) {
     if (settled.has(w.toLowerCase())) continue;
     const m = wordRe(w, "i").exec(text);
     if (m) found.push({ word: w, at: m.index });

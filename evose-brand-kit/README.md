@@ -70,7 +70,7 @@ Script sẽ:
 ### Lệnh 3: Tải nhạc nền (1 lần duy nhất)
 
 ```bash
-./evose-brand-kit/music/download-music.sh
+./assets/music/download-music.sh
 ```
 
 → Sẽ cài `yt-dlp` (nếu chưa có) + tải track YouTube Audio Library bạn đã chọn.
@@ -107,7 +107,7 @@ Sửa dict `EVOSE` ở đầu `patches/patch-templates.py`, sau đó:
 
 ### Đổi nhạc nền
 ```bash
-./evose-brand-kit/music/download-music.sh "https://youtube.com/watch?v=XXXX"
+./assets/music/download-music.sh "https://youtube.com/watch?v=XXXX"
 ```
 
 ### Đổi header/footer overlay

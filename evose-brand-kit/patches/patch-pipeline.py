@@ -103,7 +103,7 @@ async function evoseFinalize(outputDir: string, videoPath: string, voiceMp3: str
 
   console.log(`\\n[evose] Finalize: overlay=${hasOverlay} music=${hasMusic}`);
   if (!hasMusic) {
-    console.log(`[evose] ⚠️ KHONG tim thay nhac nen! Video se khong co nhac. Chay: ./evose-brand-kit/music/download-music.sh`);
+    console.log(`[evose] ⚠️ KHONG tim thay nhac nen! Video se khong co nhac. Chay: ./assets/music/download-music.sh`);
   }
   if (!hasOverlay && !hasMusic) {
     console.log("[evose] Skipping finalize (no overlay/music found).");

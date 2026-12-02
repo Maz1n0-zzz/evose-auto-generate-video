@@ -16,7 +16,7 @@ NAME="video-series-skill"
 OUT="dist/$NAME"
 ZIP="dist/$NAME.zip"
 
-if ! git diff --quiet HEAD -- skill src scripts template brands/series-16x9 assets/sfx vendor package.json; then
+if ! git diff --quiet HEAD -- skill src scripts template brands/series-16x9 assets/sfx voices vendor package.json; then
   echo "⚠ có thay đổi chưa commit trong các thư mục được đóng gói. Gói lấy từ HEAD, thay đổi đó KHÔNG vào gói."
 fi
 
@@ -33,6 +33,7 @@ mkdir -p "$OUT"
 git archive --format=tar HEAD -- \
   src scripts/capture-screenshot.js scripts/capture-helpers.js scripts/omnivoice \
   template brands/series-16x9 assets/sfx tests/fixtures vendor/hyperframes-skills \
+  voices/nhat-phong/ref.wav voices/nhat-phong/ref.txt \
   package.json package-lock.json tsconfig.json vitest.config.ts LICENSE \
   ':(exclude)template/brand' \
   ':(exclude)src/video/brand-ai-engineer.test.ts' \
@@ -50,7 +51,7 @@ node -e '
   const p = process.argv[1];
   const j = JSON.parse(fs.readFileSync(p, "utf8"));
   j.name = "video-series-skill";
-  j.description = "Agent skill: dựng series bài giảng YouTube 16:9 tiếng Việt bằng HyperFrames và ElevenLabs";
+  j.description = "Agent skill: dựng series bài giảng YouTube 16:9 tiếng Việt bằng HyperFrames và giọng OmniVoice chạy trên máy";
   j.keywords = ["video", "lecture", "youtube", "vietnamese", "hyperframes", "agent-skill"];
   delete j.author;
   fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");

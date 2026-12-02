@@ -35,7 +35,7 @@ fi
 echo "✓ Verified repo structure"
 
 # === EVOSE: Tự động khôi phục nhạc nền từ backup (tránh mất nhạc khi nâng cấp) ===
-MUSIC_DEST="$BRAND_KIT_DIR/music/background.mp3"
+MUSIC_DEST="$BRAND_KIT_DIR/../assets/music/background.mp3"
 if [ ! -f "$MUSIC_DEST" ]; then
   # Tìm background.mp3 trong các backup cũ
   FOUND_MUSIC=$(find "$REPO_ROOT" -maxdepth 3 -name "background.mp3" -path "*music*" 2>/dev/null | head -1)
@@ -44,7 +44,7 @@ if [ ! -f "$MUSIC_DEST" ]; then
     echo "🎵 Đã khôi phục nhạc nền từ: $FOUND_MUSIC"
   else
     echo "⚠️  CHƯA có nhạc nền! Video sẽ KHÔNG có nhạc."
-    echo "    → Chạy: ./evose-brand-kit/music/download-music.sh"
+    echo "    → Chạy: ./assets/music/download-music.sh"
   fi
 else
   echo "🎵 Nhạc nền đã sẵn sàng: $MUSIC_DEST"
@@ -147,7 +147,7 @@ echo ""
 echo "📋 BƯỚC TIẾP THEO (làm theo thứ tự):"
 echo ""
 echo "  ① Tải nhạc nền (1 lần duy nhất):"
-echo "     ./evose-brand-kit/music/download-music.sh"
+echo "     ./assets/music/download-music.sh"
 echo ""
 echo "  ② Xóa output cũ (script.json cũ vẫn có 'AI Coding'):"
 echo "     rm -rf output/"

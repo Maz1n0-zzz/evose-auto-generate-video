@@ -44,7 +44,7 @@ cd ~/Projects/AI-auto-generate-video
 ./evose-brand-kit/apply-evose-brand.sh
 
 # 4. Tải nhạc nền (1 lần)
-./evose-brand-kit/music/download-music.sh
+./assets/music/download-music.sh
 ```
 
 ---

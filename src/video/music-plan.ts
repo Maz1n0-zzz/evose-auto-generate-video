@@ -1,7 +1,7 @@
 /**
  * Chọn bài nhạc nền từ thư viện và tính độ dài. Phép tính thuần, chỉ đọc tên file.
  *
- * Nhạc lấy từ `evose-brand-kit/music/`, không sinh qua API. Hai dòng trong STORYBOARD.md:
+ * Nhạc lấy từ thư viện `assets/music/` của repo, không sinh qua API. Hai dòng trong STORYBOARD.md:
  *   music_file:   tên bài trong thư viện, mặc định background.mp3
  *   music_length: độ dài tính bằng giây, mặc định tổng giọng cộng 4 giây
  * Bài ngắn hơn video thì lặp lại, cuối bài fade 2 giây.
@@ -11,7 +11,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { REPO_ROOT } from "./lib.js";
 
-export const MUSIC_LIBRARY = join(REPO_ROOT, "evose-brand-kit", "music");
+export const MUSIC_LIBRARY = join(REPO_ROOT, "assets", "music");
 export const DEFAULT_TRACK = "background.mp3";
 export const MUSIC_FADE_SEC = 2;
 /** Dòng storyboard của bản sinh nhạc bằng API cũ, nay không còn tác dụng. */

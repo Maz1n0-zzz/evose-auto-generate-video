@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm run video:music -- <dự án>` — nhạc nền từ thư viện evose-brand-kit/music.
+ * `npm run video:music -- <dự án>` — nhạc nền từ thư viện assets/music của repo.
  *
  * Bài và độ dài theo music_file và music_length trong STORYBOARD.md (xem music-plan.ts).
  * Bài ngắn hơn video thì lặp lại. Ghi assets/bgm/bgm.mp3 và gắn vào audio_meta.json

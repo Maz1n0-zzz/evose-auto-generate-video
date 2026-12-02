@@ -94,7 +94,7 @@ YouTube Audio Library track (Q9=A): https://www.youtube.com/watch?v=4hVVsVjgTkU
 
 ### Cài đặt
 ```bash
-./evose-brand-kit/music/download-music.sh
+./assets/music/download-music.sh
 ```
 
 ### Volume + Ducking
@@ -105,7 +105,7 @@ YouTube Audio Library track (Q9=A): https://www.youtube.com/watch?v=4hVVsVjgTkU
 
 ### Đổi track khác
 ```bash
-./evose-brand-kit/music/download-music.sh "https://youtube.com/watch?v=XXXX"
+./assets/music/download-music.sh "https://youtube.com/watch?v=XXXX"
 ```
 
 ---

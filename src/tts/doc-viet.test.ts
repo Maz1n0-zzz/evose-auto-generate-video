@@ -26,9 +26,7 @@ describe("spokenText: chỉ đổi chữ đưa vào model", () => {
   });
 
   test("viết tắt phiên âm", () => {
-    expect(spokenText("MCP, CEO của ASML nói về EUV trên evose.ai")).toBe(
-      "em xi pi, xi i ô của ây ét em eo nói về I iu vi trên Evose chấm ây ai",
-    );
+    expect(spokenText("MCP, CEO của ASML nói về EUV")).toBe("em xi pi, xi i ô của ây ét em eo nói về I iu vi");
   });
 
   test("bỏ thẻ cảm xúc vì model đọc to chúng lên", () => {
@@ -77,11 +75,15 @@ describe("unsettledWords: chữ tiếng Anh chưa có cách phiên âm chốt", 
   test("chữ đã có trong bảng phiên âm của dự án thì không báo", () => {
     expect(unsettledWords("Qwen và GLM", { Qwen: "Quen" })).toEqual(["GLM"]);
   });
+
+  test("chữ chưa chốt thêm từ phat-am.json cũng được báo", () => {
+    expect(unsettledWords("Ra mắt Acme và Qwen", {}, ["Acme"])).toEqual(["Acme", "Qwen"]);
+  });
 });
 
 describe("looksVietnamese: giọng Nhật Phong chỉ đọc tiếng Việt", () => {
   test("lời tiếng Việt, kể cả có tên tiếng Anh xen vào", () => {
-    expect(looksVietnamese("Evose hỗ trợ đa model AI như Claude, ChatGPT và Gemini cho doanh nghiệp.")).toBe(true);
+    expect(looksVietnamese("Nền tảng hỗ trợ đa model AI như Claude, ChatGPT và Gemini cho doanh nghiệp.")).toBe(true);
   });
 
   test("lời tiếng Anh của video WTC thì không", () => {

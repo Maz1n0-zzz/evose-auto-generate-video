@@ -38,7 +38,7 @@ if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
 fi
 command -v ffmpeg >/dev/null && ok "ffmpeg" || bad "thiếu ffmpeg" "Cài: brew install ffmpeg"
 for f in ref.wav ref.txt; do
-  [ -s "$REPO/voices/nhat-phong/$f" ] && ok "giọng mẫu $f" || bad "thiếu voices/nhat-phong/$f" "Lấy lại bằng git checkout"
+  [ -s "$REPO/voices/nhat-phong/$f" ] && ok "giọng mẫu $f" || bad "thiếu voices/nhat-phong/$f" "Lấy lại từ repo hoặc gói gốc"
 done
 
 if [ "$CHECK_ONLY" = 0 ] && [ ! -x "$PY" ]; then

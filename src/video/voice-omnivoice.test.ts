@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { REPO_ROOT } from "./lib.js";
-import { DEFAULT_VOICE_DIR, omniLinePath, omnivoiceSetup, planLine, readPronunciations, staleOmniLines } from "./voice-omnivoice.js";
+import { DEFAULT_VOICE_DIR, REPO_PHAT_AM, omniLinePath, omnivoiceSetup, planLine, readPronunciations, staleOmniLines } from "./voice-omnivoice.js";
 
 const line = (frame: number, text: string) => ({ frame, text, padSec: 0 });
 
@@ -82,26 +82,45 @@ describe("planLine", () => {
 
 describe("readPronunciations", () => {
   let dir: string;
+  let base: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "phatam-"));
+    base = join(dir, "repo-phat-am.json");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test("không có file thì bảng rỗng", () => {
-    expect(readPronunciations(dir)).toEqual({});
+  test("không có file nào thì bảng rỗng", () => {
+    expect(readPronunciations(dir, base)).toEqual({ rules: {}, unsettled: [] });
   });
 
   test("đọc bảng phiên âm của dự án", () => {
     writeFileSync(join(dir, "phat-am.json"), JSON.stringify({ Qwen: "Quen" }));
-    expect(readPronunciations(dir)).toEqual({ Qwen: "Quen" });
+    expect(readPronunciations(dir, base)).toEqual({ rules: { Qwen: "Quen" }, unsettled: [] });
+  });
+
+  test("bảng của repo làm nền, bảng của video thắng khi trùng chữ", () => {
+    writeFileSync(base, JSON.stringify({ "acme.io": "ác mi chấm i ô", Qwen: "Quen", _chua_chot: ["Acme"] }));
+    writeFileSync(join(dir, "phat-am.json"), JSON.stringify({ Qwen: "Quơn", _chua_chot: ["GLM", "Acme"] }));
+    expect(readPronunciations(dir, base)).toEqual({
+      rules: { "acme.io": "ác mi chấm i ô", Qwen: "Quơn" },
+      unsettled: ["Acme", "GLM"],
+    });
   });
 
   test.each([
     ["JSON hỏng", "{nope", /hỏng cú pháp/],
     ["mảng thay vì object", "[]", /phải là một object/],
     ["cách đọc rỗng", JSON.stringify({ Qwen: " " }), /chuỗi khác rỗng/],
+    ["_chua_chot không phải mảng chữ", JSON.stringify({ _chua_chot: "Qwen" }), /phải là mảng chữ/],
   ])("%s thì báo rõ", (_, body, err) => {
     writeFileSync(join(dir, "phat-am.json"), body);
-    expect(() => readPronunciations(dir)).toThrow(err);
+    expect(() => readPronunciations(dir, base)).toThrow(err);
+  });
+
+  test.skipIf(!existsSync(REPO_PHAT_AM))("bảng của repo đọc được và áp vào chữ đưa vào model", () => {
+    const { rules } = readPronunciations(dir);
+    const [word, spoken] = Object.entries(rules)[0]!;
+    expect(planLine(`Xem ${word} nhé.`, 1)[0]!.spoken).not.toContain(spoken);
+    expect(planLine(`Xem ${word} nhé.`, 1, rules)[0]!.spoken).toContain(spoken);
   });
 });

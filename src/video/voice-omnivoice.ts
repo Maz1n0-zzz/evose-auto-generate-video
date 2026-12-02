@@ -186,24 +186,44 @@ export function staleOmniLines(voiceDir: string, lines: Script["lines"]): number
     .map((l) => l.frame);
 }
 
-/**
- * Bảng phiên âm riêng của một video: `<dir>/phat-am.json`, dạng {"Qwen": "Quen"}.
- * Áp trước bảng mặc định. Dùng để chốt chữ tiếng Anh mà máy báo là còn đọc lệch.
- */
-export function readPronunciations(dir: string): Record<string, string> {
-  const p = join(dir, "phat-am.json");
-  if (!existsSync(p)) return {};
+/** Bảng phiên âm của thương hiệu, nằm ở gốc repo. Gói skill xuất ra không mang file này. */
+export const REPO_PHAT_AM = join(REPO_ROOT, "phat-am.json");
+const UNSETTLED_KEY = "_chua_chot";
+
+export interface Pronunciations {
+  /** Chữ trong lời và chữ đưa vào model, áp trước bảng mặc định. */
+  rules: Record<string, string>;
+  /** Chữ còn đọc lệch mà chưa chốt cách đọc, thêm vào danh sách cảnh báo mặc định. */
+  unsettled: string[];
+}
+
+function readPhatAm(p: string): Pronunciations {
+  if (!existsSync(p)) return { rules: {}, unsettled: [] };
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(p, "utf8"));
   } catch (e) {
-    throw new Error(`phat-am.json hỏng cú pháp JSON: ${e instanceof Error ? e.message : e}`);
+    throw new Error(`${p} hỏng cú pháp JSON: ${e instanceof Error ? e.message : e}`);
   }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error('phat-am.json phải là một object, ví dụ {"Qwen": "Quen"}');
-  for (const [k, v] of Object.entries(raw)) {
-    if (typeof v !== "string" || !v.trim()) throw new Error(`phat-am.json: cách đọc của "${k}" phải là chuỗi khác rỗng`);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`${p} phải là một object, ví dụ {"Qwen": "Quen"}`);
+  const { [UNSETTLED_KEY]: more = [], ...rules } = raw as Record<string, unknown>;
+  if (!Array.isArray(more) || more.some((w) => typeof w !== "string" || !w.trim())) {
+    throw new Error(`${p}: "${UNSETTLED_KEY}" phải là mảng chữ, ví dụ ["Qwen"]`);
   }
-  return raw as Record<string, string>;
+  for (const [k, v] of Object.entries(rules)) {
+    if (typeof v !== "string" || !v.trim()) throw new Error(`${p}: cách đọc của "${k}" phải là chuỗi khác rỗng`);
+  }
+  return { rules: rules as Record<string, string>, unsettled: more as string[] };
+}
+
+/**
+ * Bảng phiên âm cho một video: bảng của repo (`base`) rồi bảng riêng `<dir>/phat-am.json`.
+ * Hai bảng trùng chữ thì bảng của video thắng. Dạng file: {"Qwen": "Quen", "_chua_chot": ["GLM"]}.
+ */
+export function readPronunciations(dir: string, base: string = REPO_PHAT_AM): Pronunciations {
+  const b = readPhatAm(base);
+  const d = readPhatAm(join(dir, "phat-am.json"));
+  return { rules: { ...b.rules, ...d.rules }, unsettled: [...new Set([...b.unsettled, ...d.unsettled])] };
 }
 
 export interface PlannedPart {
@@ -244,11 +264,11 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
   const bad = only.filter((f) => !frames.has(f));
   if (bad.length) throw new Error(`--lines: SCRIPT.md không có khung ${bad.join(", ")}`);
   const lines = script.lines.filter((l) => only.includes(l.frame));
-  const extra = readPronunciations(dir);
+  const { rules: extra, unsettled: moreUnsettled } = readPronunciations(dir);
   const t0 = Date.now();
 
   const plans = new Map(lines.map((l) => [l.frame, planLine(l.text, script.speed, extra)]));
-  const unsettled = [...new Set(lines.flatMap((l) => unsettledWords(l.text, extra)))];
+  const unsettled = [...new Set(lines.flatMap((l) => unsettledWords(l.text, extra, moreUnsettled)))];
   const variant = (h: string, v: number) => join(cauDir, `${h}_v${v}.wav`);
   const genItems: { id: string; text: string; out: string }[] = [];
   const seen = new Set<string>();

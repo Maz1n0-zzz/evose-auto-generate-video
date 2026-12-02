@@ -1,7 +1,7 @@
 /**
  * Phép tính thuần cho đường giọng OmniVoice chạy trên máy.
  *
- * OmniVoice không trả mốc từng ký tự như ElevenLabs, nên mốc chữ lấy từ
+ * OmniVoice không trả mốc từng chữ, nên mốc chữ lấy từ
  * mlx-whisper (word_timestamps) chạy trên chính file giọng đã xử lý, rồi khớp
  * ngược về lời trong SCRIPT.md. Hai bên lệch nhau ở ba chỗ:
  *
@@ -24,7 +24,7 @@ export function textForOmniVoice(text: string): string {
 }
 
 export interface ScriptToken {
-  /** Chữ hiển thị, còn dấu câu dính kèm (giống words của đường ElevenLabs). */
+  /** Chữ hiển thị, còn dấu câu dính kèm. */
   text: string;
   /** Các âm tiết đã chuẩn hoá để so. */
   units: string[];

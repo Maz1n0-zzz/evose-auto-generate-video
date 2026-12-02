@@ -338,7 +338,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
       check,
     };
     writeFileSync(omniLinePath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
-    // Mốc của bản đọc cũ (ElevenLabs) hết đúng, và readLineRecord ưu tiên nó nên phải xoá.
+    // Dọn mốc của bản đọc cũ bằng ElevenLabs, nếu video này từng đọc bằng nó.
     rmSync(join(voiceDir, `${id}.line.json`), { force: true });
     byFrame.set(l.frame, toVoiceEntry(l.frame, path, rec));
     const missing = parts.flatMap((p) => p.thieu);

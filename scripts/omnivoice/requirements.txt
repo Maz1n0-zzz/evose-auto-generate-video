@@ -1,5 +1,8 @@
 # Môi trường Python cho giọng OmniVoice. Ghim theo bản đã chạy thật ngày 27/11/2026.
-# Cài bằng: bash scripts/omnivoice/setup.sh
+# Cài bằng: bash scripts/omnivoice/setup.sh. Script cài từ requirements.lock (kèm hash), không từ file này.
+# Đổi bản ở đây thì dựng lại lockfile:
+#   MACOSX_DEPLOYMENT_TARGET=14.0 uv pip compile scripts/omnivoice/requirements.txt --generate-hashes \
+#     --python-version 3.11 --python-platform aarch64-apple-darwin --no-header -o scripts/omnivoice/requirements.lock
 omnivoice==0.2.1
 torch==2.8.0
 torchaudio==2.8.0

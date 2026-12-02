@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 ROOT="$(pwd)"
 CHECK_ONLY=0
 [ "${1:-}" = "--check" ] && CHECK_ONLY=1
-HF="hyperframes@0.8.96"
+HF="$ROOT/node_modules/.bin/hyperframes"
 MISS=0
 
 ok()   { printf '  ĐẠT   %s\n' "$1"; }
@@ -45,10 +45,10 @@ if [ "$CHECK_ONLY" = 0 ]; then
   echo "  … npm ci"
   npm ci --no-audit --no-fund >/dev/null 2>npm-ci.log || { bad "npm ci" "xem $ROOT/npm-ci.log"; exit 1; }
   echo "  … tải Chrome dùng để render (một lần)"
-  npx --yes "$HF" browser ensure >/dev/null 2>&1 || bad "Chrome cho render" "Chạy tay: npx --yes $HF browser ensure"
+  "$HF" browser ensure >/dev/null 2>&1 || bad "Chrome cho render" "Chạy tay: $HF browser ensure"
 fi
 [ -d node_modules ] && ok "node_modules" || bad "node_modules" "Chạy: bash setup.sh"
-npx --yes "$HF" browser path >/dev/null 2>&1 && ok "Chrome cho render" || bad "Chrome cho render" "Chạy: npx --yes $HF browser ensure"
+[ -x "$HF" ] && "$HF" browser path >/dev/null 2>&1 && ok "Chrome cho render" || bad "Chrome cho render" "Chạy: $HF browser ensure"
 FE="${HF_SKILLS_DIR:-$ROOT/vendor/hyperframes-skills}"
 if [ -f "$FE/faceless-explainer/scripts/frame-packets.mjs" ]; then ok "skill faceless-explainer ở $FE"; else bad "skill faceless-explainer" "Không thấy $FE/faceless-explainer. Giải nén lại gói, hoặc sửa HF_SKILLS_DIR"; fi
 if [ -d "$FE/hyperframes-animation/blueprints" ]; then ok "blueprints ở $FE/hyperframes-animation/blueprints"; else bad "blueprints của hyperframes-animation" "Không thấy $FE/hyperframes-animation/blueprints"; fi

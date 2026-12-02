@@ -13,6 +13,12 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
+
+/**
+ * hyperframes cài cục bộ, bản ghim trong package-lock.json kèm hash. Không gọi qua `npx --yes`,
+ * vì lệnh đó tải gói từ mạng lúc chạy mà không đối chiếu lockfile.
+ */
+export const HYPERFRAMES_BIN = join(REPO_ROOT, "node_modules", ".bin", "hyperframes");
 export const TEMPLATE_DIR = join(REPO_ROOT, "template");
 export const SFX_LIB_DIR = join(REPO_ROOT, "assets", "sfx");
 /**

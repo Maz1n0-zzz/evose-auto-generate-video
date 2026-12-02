@@ -136,7 +136,7 @@ Viết xong một khung thì đọc lại chính file đó và soát vùng an to
 
 ```bash
 npm run video:build -- "$DIR" --no-render
-(cd "$DIR" && npx --yes hyperframes@0.8.96 snapshot --at <3 mốc giây mỗi khung, cách nhau dấu phẩy> --no-end --timeout 15000)
+(cd "$DIR" && ../../node_modules/.bin/hyperframes snapshot --at <3 mốc giây mỗi khung, cách nhau dấu phẩy> --no-end --timeout 15000)
 ```
 
 Lệnh in thư mục chứa ảnh. Bản 0.8.96 ghi vào `$DIR/snapshots/`, bản khác có thể ghi vào

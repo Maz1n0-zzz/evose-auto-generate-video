@@ -22,6 +22,7 @@ import {
   readAudioMeta,
   readJsonFile,
   run,
+  HYPERFRAMES_BIN,
 } from "./lib.js";
 import { MAX_STILL_SEC, measure } from "./stillness.js";
 import { captionBandFor, readFormat } from "./lib.js";
@@ -167,7 +168,7 @@ async function main(): Promise<void> {
   await run("node", [join(S, "assemble-index.mjs"), "--storyboard", sbPath, "--hyperframes", dir], dir);
   await run("node", [join(S, "transitions.mjs"), "inject", "--storyboard", sbPath, "--hyperframes", dir], dir);
   await run("node", [join(S, "transitions.mjs"), "verify", "--storyboard", sbPath, "--index", join(dir, "index.html")], dir);
-  await run("npx", ["--yes", "hyperframes@0.8.96", "lint"], dir);
+  await run(HYPERFRAMES_BIN, ["lint"], dir);
   if (noRender) {
     console.log("✓ đã ghép xong (--no-render). Kiểm nhanh: npx hyperframes snapshot --at <giây,...> --no-end");
     return;
@@ -178,7 +179,7 @@ async function main(): Promise<void> {
   mkdirSync(renders, { recursive: true });
   const raw = join(renders, "video.mp4");
   const final = join(renders, "final.mp4");
-  await run("npx", ["--yes", "hyperframes@0.8.96", "render", "--skill=faceless-explainer", "--quality", "high", "--output", raw], dir);
+  await run(HYPERFRAMES_BIN, ["render", "--skill=faceless-explainer", "--quality", "high", "--output", raw], dir);
   await run("ffmpeg", [
     "-y", "-v", "error", "-i", raw, "-i", overlayPng(dir),
     "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]",

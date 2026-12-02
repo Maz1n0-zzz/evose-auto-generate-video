@@ -45,8 +45,9 @@ done
 
 if [ "$CHECK_ONLY" = 0 ] && [ ! -x "$PY" ]; then
   BASE=""
-  for c in python3.11 python3.12 python3.10; do command -v "$c" >/dev/null && { BASE="$c"; break; }; done
-  [ -z "$BASE" ] && { bad "không có Python 3.10 tới 3.12" "Cài: brew install python@3.11"; exit 1; }
+  # numpy 2.4 cần Python 3.11 trở lên. Lockfile dựng và kiểm trên 3.11.
+  for c in python3.11 python3.12; do command -v "$c" >/dev/null && { BASE="$c"; break; }; done
+  [ -z "$BASE" ] && { bad "không có Python 3.11 hoặc 3.12" "Cài: brew install python@3.11"; exit 1; }
   echo "… tạo venv bằng $BASE"
   mkdir -p "$HOME_DIR"
   "$BASE" -m venv "$VENV"
@@ -54,14 +55,16 @@ if [ "$CHECK_ONLY" = 0 ] && [ ! -x "$PY" ]; then
 fi
 if [ "$CHECK_ONLY" = 0 ]; then
   echo "… cài thư viện (lần đầu mất vài phút)"
-  REQ="$REPO/scripts/omnivoice/requirements.txt"
+  # Cài từ lockfile kèm hash: mọi gói, kể cả gói kéo theo, phải khớp đúng file đã kiểm.
+  # Dựng lại lockfile sau khi đổi requirements.txt, xem đầu file requirements.lock.
+  REQ="$REPO/scripts/omnivoice/requirements.lock"
   # Venv dựng bằng uv không có pip, nên cài qua uv. Không có uv thì bật pip có sẵn của Python.
   if "$PY" -m pip --version >/dev/null 2>&1; then
-    "$PY" -m pip install -q -r "$REQ"
+    "$PY" -m pip install -q --require-hashes -r "$REQ"
   elif command -v uv >/dev/null; then
-    uv pip install -q --python "$PY" -r "$REQ"
+    uv pip install -q --require-hashes --python "$PY" -r "$REQ"
   else
-    "$PY" -m ensurepip -q && "$PY" -m pip install -q -r "$REQ"
+    "$PY" -m ensurepip -q && "$PY" -m pip install -q --require-hashes -r "$REQ"
   fi
 fi
 [ -x "$PY" ] && ok "venv $VENV" || bad "chưa có venv" "Chạy: bash scripts/omnivoice/setup.sh"

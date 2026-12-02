@@ -59,7 +59,7 @@ Tốc độ đọc đo trên sáu chương của một tập 17 phút:
 
 Một chương 2:30 tới 2:50 vì vậy cần khoảng 540 tới 600 chữ lời đọc, chia 11 tới 13 khung.
 Ở mức chậm nhất, 600 chữ ra khoảng 2:58, nên chương giọng chậm thì giữ quanh 570 chữ.
-Không vượt 630 chữ vì `video:voice` chỉ nhận tối đa 2900 ký tự.
+Hai con số trên đo bằng giọng ElevenLabs cũ. Giọng Nhật Phong chưa đo, dựng một chương thật rồi sửa.
 
 ## Lắp vào một chương
 
@@ -236,7 +236,7 @@ Chrome ẩn có lúc không tự thoát. Chạy xong thì kiểm tiến trình v
 
 ## Chưa kiểm
 
-- Phụ đề trên nền sáng khổ ngang chưa render thật lần nào, vì cần giọng ElevenLabs.
+- Phụ đề trên nền sáng khổ ngang chưa render thật lần nào.
   Lần dựng chương đầu tiên phải nhìn dải y 900–1080 trước khi làm tiếp.
 - Mốc hình đứng yên 17% của `stillness.ts` chỉ hiệu chuẩn cho khổ dọc. Số đo khổ ngang
   chỉ để tham khảo.

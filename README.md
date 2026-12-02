@@ -12,29 +12,28 @@ Video mẫu đã duyệt: [`docs/vi-du-video/ai-my-canh-tranh-gia/`](docs/vi-du-
 
 ## Cài đặt (làm một lần)
 
-Cần Node 20 trở lên, ffmpeg và Claude Code.
+Cần Mac Apple Silicon (M1 trở lên), Node 20 trở lên, ffmpeg, Python 3.10 tới 3.12 và Claude Code.
+Ổ cứng cần trống khoảng 9 GB cho model giọng đọc.
 
 ```bash
 git clone <repo evose-auto-generate-video>
 cd AI-auto-generate-video
 npm install
 npx hyperframes skills update faceless-explainer
-cp .env.example .env.local
+bash scripts/omnivoice/setup.sh
 ```
 
-Mở `.env.local`, điền bốn dòng. Hỏi Mazino để lấy key và voice id.
+`setup.sh` dựng môi trường Python trong `.omnivoice/`, tải model OmniVoice, Whisper và CTC
+(khoảng 7 GB), rồi đọc thử một câu. Lần đầu mất 10 tới 20 phút tuỳ mạng. Không cần khoá API.
 
-```
-TTS_PROVIDER=elevenlabs
-ELEVENLABS_API_KEY=...
-ELEVENLABS_VOICE_ID=...
-ELEVENLABS_MODEL_ID=eleven_v3
-```
+Giọng đọc là giọng Nhật Phong, file mẫu nằm ở [`voices/nhat-phong/`](voices/nhat-phong/).
+Máy đã có bản cài OmniVoice ở chỗ khác thì đặt `OMNIVOICE_HOME` trong `.env.local` (xem
+`.env.example`) rồi chạy lại `setup.sh`, khỏi tải lại model.
 
 Kiểm máy đã đủ đồ:
 
 ```bash
-node -v && ffmpeg -version | head -1 && npm test
+node -v && ffmpeg -version | head -1 && npm test && bash scripts/omnivoice/setup.sh --check
 ```
 
 ---
@@ -52,7 +51,7 @@ Hoặc đưa file chữ thay cho link: `/create-video bai-viet.txt`.
 Claude tự làm hết, mất khoảng 20–40 phút:
 
 1. Đọc bài, viết lời đọc (`SCRIPT.md`).
-2. ElevenLabs đọc cả bài một lần, lấy mốc thời gian từng chữ.
+2. OmniVoice đọc từng câu bằng giọng Nhật Phong, mỗi câu 4 bản, máy nghe lại và chọn bản sạch nhất.
 3. Chia khung hình bám theo lời (`STORYBOARD.md`), chọn nhạc và hiệu ứng âm thanh.
 4. Dựng từng khung song song, tự chụp ảnh kiểm.
 5. Ghép, render, phủ logo Evose, đo tỉ lệ hình đứng yên.
@@ -75,8 +74,8 @@ Skill tự gọi các lệnh này. Chỉ cần gõ tay khi muốn chạy lại m
 | Lệnh | Việc |
 |---|---|
 | `npm run video:new -- "<tựa>"` | Tạo thư mục `output/<slug>-<ngày>/` từ `template/` |
-| `npm run video:voice -- <dir>` | Đọc `SCRIPT.md` bằng ElevenLabs, ghi mốc từng chữ |
-| `npm run video:music -- <dir>` | Nhạc nền ElevenLabs Music theo dòng `music:` của storyboard |
+| `npm run video:voice -- <dir>` | Đọc `SCRIPT.md` bằng OmniVoice, chọn bản sạch nhất mỗi câu, ghi mốc từng chữ |
+| `npm run video:music -- <dir>` | Nhạc nền từ thư viện `assets/music/`, chọn bài bằng `music_file:` của storyboard |
 | `npm run video:sfx -- <dir>` | Hiệu ứng âm thanh `tên@giây` lấy từ `assets/sfx/` |
 | `npm run video:packets -- <dir>` | Chia gói việc cho các worker dựng khung |
 | `npm run video:build -- <dir>` | Phụ đề tách theo tiếng Việt, ghép, chuyển cảnh, render, phủ logo, đo hình đứng yên |
@@ -86,8 +85,10 @@ Thêm `--no-render` vào `video:build` để chỉ ghép và kiểm, không rend
 ### Chạy lại một phần
 
 - **Sửa hình một khung.** Sửa `compositions/frames/NN.html` rồi chạy lại `video:build`.
-- **Sửa lời.** Xoá `assets/voice/` rồi chạy lại từ `video:voice`. Cả bài đọc một lần để giữ
-  ngữ điệu liền mạch, nên không đọc bù riêng một câu.
+- **Sửa lời.** Sửa `SCRIPT.md` rồi chạy lại `video:voice`. Chỉ khung có lời đổi được đọc lại.
+- **Giọng bị vấp hoặc đọc sai chữ.** `video:voice` báo khung nào còn vấp. Đọc lại riêng khung đó:
+  `npm run video:voice -- <dir> --lines 5,6`. Chữ tiếng Anh bị đọc lệch thì chốt cách đọc trong
+  `<dir>/phat-am.json`, ví dụ `{"Qwen": "Quen"}`.
 - **Đổi nhạc.** Xoá `assets/bgm/` rồi chạy `video:music`.
 
 ---
@@ -133,7 +134,9 @@ npm run typecheck
 
 ## Ghi chú
 
-- Chi phí mỗi video: một lượt giọng ElevenLabs (khoảng 2.000–3.000 ký tự) và một bản nhạc.
+- Giọng và nhạc chạy trên máy, không tốn phí API. Đọc một video 60 giây mất khoảng 25 phút, vì
+  mỗi câu sinh 4 bản (khoảng 20 giây một bản) rồi nghe lại từng bản. `OMNIVOICE_VARIANTS=2` nhanh
+  gấp đôi nhưng dễ vấp hơn.
 - `remotion/` chứa chart động dùng riêng, không nằm trong quy trình video tin tức.
 - Pipeline cũ lấy lại ở lịch sử git nếu cần. Backup cục bộ nằm trong `output/_backup-*`.
 

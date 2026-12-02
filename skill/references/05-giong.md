@@ -1,7 +1,7 @@
 # 05. Giọng đọc
 
-Giọng là ElevenLabs bằng khoá và giọng của chính người dùng. `setup.sh` hỏi hai thứ đó và ghi vào
-`.env.local`. Agent không đọc, không ghi, không in file `.env*`.
+Giọng là OmniVoice chạy trên máy, clone giọng mẫu Nhật Phong trong `voices/nhat-phong/`. Không cần khoá
+API. Cài một lần bằng `bash scripts/omnivoice/setup.sh` (Mac Apple Silicon, tải khoảng 7 GB).
 
 ## 1. Đọc một chương
 
@@ -9,52 +9,44 @@ Giọng là ElevenLabs bằng khoá và giọng của chính người dùng. `se
 npm run video:voice -- "$DIR"
 ```
 
-1. Cả SCRIPT.md đọc MỘT lượt, nên ngữ điệu liền từ khung đầu tới khung cuối. Rồi máy cắt theo khung,
-   thu quãng nghỉ dài về 0,3 giây.
-2. Ra `assets/voice/NN.mp3`, `audio_meta.json`, `.hyperframes/words.txt` (bảng `chữ@giây` của từng khung).
-   Duration của từng khung trong STORYBOARD.md (nếu đã có) đổi theo độ dài giọng.
-3. Đã có giọng thì lệnh không gọi lại ElevenLabs. Muốn đọc lại cả chương thì đổi tên thư mục
-   `assets/voice` thành `assets/voice-cu` rồi chạy lại.
-4. Trần 2.900 ký tự lời mỗi lượt. Vượt thì lệnh dừng và báo, rút gọn SCRIPT.md hoặc tách chương.
-5. Thẻ cảm xúc thỉnh thoảng bị đọc to thành tiếng. Lệnh tự phát hiện và đọc lại, vẫn lỗi thì bỏ thẻ.
+1. Mỗi câu sinh 4 bản. Whisper và CTC nghe từng bản, chọn bản sạch nhất, rồi CTC nghe lại file xuất.
+2. Ra `assets/voice/NN.mp3`, `NN.omnivoice.json`, `audio_meta.json`, `.hyperframes/words.txt` (bảng
+   `chữ@giây` của từng khung). Duration từng khung trong STORYBOARD.md (nếu đã có) đổi theo độ dài giọng.
+3. Khung đã đọc đúng lời hiện tại thì lệnh bỏ qua. Sửa lời rồi chạy lại là chỉ khung đổi lời được đọc lại.
+4. Chậm: một bản mất khoảng 20 giây, chương 2 phút 30 mất khoảng một giờ. Chạy nền và chờ bằng PID.
+5. Lời không phải tiếng Việt thì lệnh dừng ngay. Giọng mẫu, Whisper và CTC đều là bản tiếng Việt.
+6. Không viết thẻ cảm xúc kiểu `[excited]`. Model đọc to chúng lên. Lệnh tự gỡ nhưng viết vào là thừa.
 
-**Đọc từng chương một.** Không chạy hai `video:voice` cùng lúc. Mỗi lượt tốn ký tự, và giới hạn tốc độ
-của ElevenLabs làm lượt thứ hai hỏng giữa chừng. Báo giới hạn tốc độ thì chờ một phút rồi chạy lại.
+**Đọc từng chương một.** Không chạy hai `video:voice` cùng lúc. Mỗi lượt chiếm GPU và vài GB bộ nhớ.
 
-## 2. Lỗi hay gặp
+## 2. Đọc phần báo cuối lệnh
 
 | Lệnh báo | Nghĩa | Làm gì |
 |---|---|---|
-| `ELEVENLABS_API_KEY is required` | `.env.local` chưa có khoá | Người dùng chạy lại `bash setup.sh` |
-| `ElevenLabs: 401 (sai key hoặc hết quota)` | sai khoá, hoặc hết ký tự trong tháng | Chép nguyên văn cho người dùng. Không tự đổi giọng |
-| `Lời dài ... ký tự, quá mức đọc một lần` | vượt 2.900 ký tự | Rút gọn hoặc tách chương 3a, 3b |
-| `dòng N có lời khác bản đã đọc` | sửa SCRIPT.md sau khi đọc | Chạy đúng lệnh `--lines` lệnh in ra |
+| `OmniVoice: không thấy ...` | thiếu venv, model hoặc giọng mẫu | Người dùng chạy `bash scripts/omnivoice/setup.sh` |
+| `bản xuất còn chỗ vấp ở khung N` | CTC nghe thấy chỗ ngắt hơi giữa câu | Chạy đúng lệnh `--lines` lệnh in ra. Vẫn vấp ở cùng chỗ thì báo người dùng kèm mốc giây |
+| `chữ tiếng Anh model còn đọc lệch` | chữ chưa có cách phiên âm chốt | Đề xuất cách viết cho người dùng. Người dùng chốt thì ghi vào `$DIR/phat-am.json` |
+| `Whisper báo thiếu` mà CTC sạch | Whisper nghe sai mặt chữ, vd Agent thành "Aiden" | Đối chiếu trước khi coi là lỗi |
 
-## 3. Cổng nghe lại (bắt buộc trước khi dựng khung)
+`phat-am.json` là bảng phiên âm riêng của chương, dạng `{"Qwen": "Quen", "_chua_chot": ["GLM"]}`. Khoá
+`_chua_chot` thêm chữ vào danh sách cảnh báo. Lệnh tự đọc số, phần trăm, ngày tháng và vài viết tắt
+(MCP, CEO). Không tự sửa lời trong SCRIPT.md khi một chữ gây lặp âm: báo người dùng kèm mốc giây.
 
-TTS thỉnh thoảng nuốt một vế câu, nhất là câu liệt kê dài, hoặc đọc sai số. Mắt không thấy được lỗi này
-trong `words.txt`. Phải cho máy nghe lại.
+**Không tăng tốc giọng (atempo) cho vừa hình.** Cần ngắn hơn thì cắt chữ trong SCRIPT.md.
+
+## 3. Cổng nghe lại thứ hai (tuỳ chọn)
+
+`video:voice` đã nghe lại bằng Whisper và CTC. Muốn đối chiếu thêm độ phủ chữ và chữ số:
 
 ```bash
 .venv-asr/bin/python -I tools/asr-gate.py "$DIR" --json "$DIR/asr-gate.json"
 ```
 
-1. Whisper chép lại từng `NN.mp3`, so với lời trong SCRIPT.md sau khi bỏ dấu và dấu câu.
-2. Một dòng ĐẠT khi độ phủ chữ từ 0,95 trở lên VÀ không mất chữ số nào (một, mươi, trăm, phần trăm...).
-3. Mã thoát 0 là đạt hết. Mã 1 là có dòng trượt, danh sách ở `"fail"`. Mã 2 là thiếu Whisper.
-4. Whisper cài tuỳ chọn trong venv riêng `.venv-asr` (`setup.sh` in lệnh cài). Chưa cài thì tự nghe
-   bằng cách khác: mở từng NN.mp3 với một công cụ chép lời bạn có, hoặc báo người dùng nghe tay.
-   Không được bỏ qua bước này mà không nói.
+Một dòng ĐẠT khi độ phủ chữ từ 0,95 trở lên VÀ không mất chữ số nào. Mã thoát 0 là đạt hết, 1 là có dòng
+trượt, 2 là thiếu Whisper. Whisper nghe nhầm tên riêng thì thêm bí danh vào `$DIR/asr-alias.json`, dạng
+`{"cot": "code"}` (khoá là chữ Whisper viết, đã bỏ dấu).
 
-Đọc kết quả trượt:
-
-| Trường hợp | Dấu hiệu | Làm gì |
-|---|---|---|
-| Giọng mất chữ thật | `miss` có cụm liền nhau, `asr` thiếu hẳn một vế | Đọc lại dòng đó |
-| Whisper nghe nhầm tên riêng | `miss` là tên công cụ, `asr` có chữ na ná | Thêm bí danh vào `$DIR/asr-alias.json`, chạy lại cổng |
-| Whisper viết số kiểu khác | `miss_num` mà `asr` có đủ số bằng chữ số | Xem tay. Đúng thì ghi "qua tay" kèm lý do vào STATE.md |
-
-`asr-alias.json`: khoá là chữ Whisper viết (đã bỏ dấu), giá trị là chữ trong lời, vd `{"cot": "code"}`.
+Máy nghe không thay được tai người. Trước khi giao chương, nhắc người dùng nghe lại giọng bằng tai.
 
 ## 4. Đọc lại vài dòng
 
@@ -62,13 +54,11 @@ trong `words.txt`. Phải cho máy nghe lại.
 npm run video:voice -- "$DIR" --lines 5,9
 ```
 
-1. Chỉ các dòng đó đọc chung một lượt mới. Ghi đè `NN.mp3`, ghi mốc riêng `NN.line.json`.
+1. Chỉ các dòng đó sinh lại từ đầu. Ghi đè `NN.mp3` và `NN.omnivoice.json`.
 2. Chỉ duration của các dòng đó đổi trong STORYBOARD.md. Khung khác giữ nguyên file, mốc và duration.
-3. Chạy lại cổng nghe lại cho đúng các dòng đó: `--lines 5,9`.
-4. Ngữ điệu dòng đọc lại có thể hơi khác dòng bên cạnh. Nghe đoạn quanh chỗ ghép sau khi build.
-5. Trượt cổng ba lần liền ở cùng một dòng thì sửa câu: tách câu dài thành câu ngắn, giữ đủ ý và số.
-   Lưu bản cũ thành `SCRIPT.md.truoc-sua-khungN` trước khi sửa. Ghi vào STATE.md.
-6. Đọc lại sau khi khung đã dựng thì đo lại độ dài khung. Lệch quá 0,1 giây thì dời mốc Scene của khung đó.
+3. Vấp ba lần liền ở cùng một chỗ thì báo người dùng kèm mốc giây. Sửa câu chỉ khi người dùng đồng ý,
+   lưu bản cũ thành `SCRIPT.md.truoc-sua-khungN` trước khi sửa, ghi vào STATE.md.
+4. Đọc lại sau khi khung đã dựng thì đo lại độ dài khung. Lệch quá 0,1 giây thì dời mốc Scene của khung đó.
 
 ## 5. Đuôi chương
 
@@ -80,12 +70,11 @@ ffmpeg -sseof -3 -i "$DIR/renders/final.mp4" -af volumedetect -f null - 2>&1 | g
 
 Muốn chừa lặng sau câu cuối thì để duration khung cuối dài hơn giọng ít nhất 0,8 giây.
 
-## 6. Đường giọng chạy trên máy (nâng cao, tuỳ chọn)
+## 6. Giọng mẫu và giấy phép
 
-Có thể thay ElevenLabs bằng OmniVoice chạy trên máy: `TTS_PROVIDER=omnivoice npm run video:voice -- "$DIR"`.
-Đọc đầu file `src/video/voice-omnivoice.ts` để biết biến môi trường cần đặt.
+Giọng mẫu trong `voices/nhat-phong/` là giọng thật của một người. Không dùng để mạo danh, hay để đọc nội
+dung mà người đó không đứng tên. Đổi giọng: đặt `OMNIVOICE_REF_WAV` và `OMNIVOICE_REF_TEXT` (hai file phải
+khớp nhau từng chữ), dùng giọng bạn có quyền dùng.
 
-**Cảnh báo giấy phép:** bản OmniVoice tiếng Việt và giọng mẫu thường mang giấy phép CC-BY-NC, tức cấm
-dùng thương mại. Kênh YouTube có kiếm tiền là dùng thương mại. Gói này không kèm model, không kèm giọng
-mẫu nào. Người dùng tự tải, tự kiểm giấy phép, tự chịu trách nhiệm. Mỗi dòng đọc riêng nên ngữ điệu kém
-liền hơn, và hay nuốt chữ hơn ElevenLabs, nên cổng nghe lại càng bắt buộc.
+Model giọng và model CTC mang giấy phép cấm dùng thương mại. Đọc `NOTICE` trước khi dùng cho kênh có kiếm
+tiền.

@@ -4,27 +4,16 @@
 
 ## 1. Nhạc nền
 
-Chương không có nhạc riêng. Một bản nhạc trải dưới cả tập lúc nối. Gói này không kèm nhạc. Ba cách:
+Chương không có nhạc riêng. Một bản nhạc trải dưới cả tập lúc nối. Gói này không kèm nhạc. Hai cách:
 
 | Cách | Lệnh | Giấy phép |
 |---|---|---|
-| ElevenLabs Music bằng khoá của bạn | xem cách làm ngay dưới bảng | Theo điều khoản gói ElevenLabs của bạn |
 | Nhạc tự có | đưa thẳng đường dẫn file vào `--music` | Bạn tự chịu |
 | Kho nhạc miễn phí ghi rõ cho phép YouTube | tải file mp3 về một thư mục mới | Đọc giấy phép từng bài, ghi vào `SOURCES.md` của tập |
 
-Tạo nhạc bằng ElevenLabs Music. `video:music` cần một thư mục đã có giọng, nên làm trên bản chép của một
-chương, đừng làm trên chương thật (chương thật phải giữ `bgm: null`):
+Gói không sinh nhạc. Không có bài nào vừa ý thì để tập không nhạc, đừng dùng nhạc không rõ giấy phép.
 
-```bash
-cp -R "$DIR_C1" output/nhac-tap-01
-# Trong khối --- đầu output/nhac-tap-01/STORYBOARD.md thêm hai dòng:
-#   music_prompt: Calm instrumental lo-fi underscore for a Vietnamese tech lecture, no vocals, steady and unobtrusive.
-#   music_length: 240
-npm run video:music -- output/nhac-tap-01
-# File nhạc: output/nhac-tap-01/assets/bgm/bgm.mp3
-```
-
-Nhạc dài tối đa 300 giây. Nhạc không lời, nhịp chậm, không át giọng. `video:join` tự lặp bản nhạc bằng
+Chọn nhạc không lời, nhịp chậm, không át giọng. `video:join` tự lặp bản nhạc bằng
 crossfade khi tập dài hơn nhạc.
 
 ## 2. Lệnh nối

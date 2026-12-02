@@ -61,12 +61,11 @@ Mẫu đầy đủ đã duyệt: `examples/chuong-mau/SCRIPT.md`.
 
 | Mục | Mức |
 |---|---|
-| Tốc độ đọc đo thật (speed 1.06) | 3,37 tới 3,7 chữ mỗi giây |
+| Tốc độ đọc đo trên giọng ElevenLabs cũ (speed 1.06) | 3,37 tới 3,7 chữ mỗi giây. Giọng Nhật Phong chưa đo |
 | Chương 1 phút | khoảng 210 chữ, 5 tới 6 khung |
 | Chương 2 phút 30 tới 2 phút 50 | 540 tới 600 chữ, 11 tới 13 khung |
 | Chương 1,5 phút | khoảng 300 chữ, 7 tới 8 khung |
 | Mỗi khung | 2 tới 3 câu, khoảng 50 chữ |
-| Trần cứng một lượt `video:voice` | 2.900 ký tự lời (khoảng 630 chữ) |
 
 Đổi giọng hay đổi speed thì tốc độ đổi theo. Đo lại bằng chương đầu tiên rồi sửa con số trong `CHUNG.md`.
 

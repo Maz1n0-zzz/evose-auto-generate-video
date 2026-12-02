@@ -1,3 +1,9 @@
+> **Cập nhật 02/12/2026, bản 3.0.0: giọng đọc đổi hẳn sang OmniVoice.**
+> ElevenLabs đã xoá khỏi repo, cả giọng lẫn nhạc. `video:voice` đọc bằng OmniVoice chạy trên máy,
+> giọng mẫu Nhật Phong ở `voices/nhat-phong/`. `video:music` lấy bài từ `assets/music/`.
+> Cài: `bash scripts/omnivoice/setup.sh`. Luật đọc và bẫy: `.claude/skills/create-video/references/giong-omnivoice.md`.
+> Mọi đoạn bên dưới nói về ElevenLabs, `eleven_v3`, `.env.local` có khoá, hay "đọc một lần cả bài" là lịch sử.
+
 > **Cập nhật 30/09/2026: file này đã cũ.** Bộ template Light và `npm run pipeline` đã xoá.
 > Quy trình làm video hiện tại: xem `README.md` và `.claude/skills/create-video/SKILL.md`.
 > Phần dưới giữ lại làm lịch sử.
@@ -163,7 +169,8 @@ nét nối chấm, một màu nhấn duy nhất, mascot robot 3D, **không** gra
   đổi thì Mazino tự sửa file. Chạy thử thì đè bằng biến môi trường ngoài dòng
   lệnh: `ELEVENLABS_MODEL_ID=... npm run pipeline -- ...` (dotenv không ghi đè
   biến đã có sẵn nên cách này thắng).
-- OmniVoice không còn trên máy (không tìm thấy dấu vết). Đừng đề xuất lại.
+- ~~OmniVoice không còn trên máy (không tìm thấy dấu vết). Đừng đề xuất lại.~~
+  **ĐÃ THAY 02/12/2026:** OmniVoice là giọng đọc duy nhất từ bản 3.0.0. Xem khối đầu file.
 - Thẻ cảm xúc `[excited]`, `[sighs]`… viết thẳng vào `voiceText`;
   `src/utils/audio-tags.ts` tự bỏ thẻ khi ghi `script.txt` và khi model không
   hiểu thẻ. Chỉ `eleven_v3` hiểu thẻ, mà cũng **không đáng tin** — xem mục thẻ

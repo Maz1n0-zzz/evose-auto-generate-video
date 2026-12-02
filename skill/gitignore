@@ -4,5 +4,7 @@ series/*/recordings/**/*.cast
 .env
 .env.*
 .venv-asr/
+.omnivoice/
+__pycache__/
 *.log
 .DS_Store

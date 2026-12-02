@@ -91,14 +91,17 @@ bằng worker song song, hình bám từng chữ lời đọc. Các lệnh máy:
 | Lệnh | Việc |
 |---|---|
 | `npm run video:new -- <tựa>` | Tạo `output/<slug>-<ngày>/` từ `template/` |
-| `npm run video:voice -- <dir>` | ElevenLabs đọc SCRIPT.md một lần, mốc từng chữ → `.hyperframes/words.txt` |
-| `npm run video:music -- <dir>` | Nhạc nền ElevenLabs Music theo `music:` của storyboard |
+| `npm run video:voice -- <dir>` | OmniVoice đọc SCRIPT.md từng câu (giọng Nhật Phong), chọn bản sạch nhất, mốc từng chữ → `.hyperframes/words.txt` |
+| `npm run video:music -- <dir>` | Nhạc nền từ `assets/music/` theo `music_file:` của storyboard |
 | `npm run video:sfx -- <dir>` | SFX `tên@giây` từ storyboard, thư viện `assets/sfx/` |
 | `npm run video:packets -- <dir>` | Gói việc cho worker dựng khung |
 | `npm run video:build -- <dir>` | Phụ đề, ghép, chuyển cảnh, lint, render, phủ logo Evose, đo hình đứng yên |
 
 - Cần: Node ≥ 20, ffmpeg, skill HyperFrames (`npx hyperframes skills update faceless-explainer`).
-- TTS: ElevenLabs `eleven_v3`, cấu hình trong `.env.local`. Claude không đọc/ghi được `.env*`.
+- Giọng: OmniVoice chạy trên máy, giọng mẫu `voices/nhat-phong/`. Cài: `bash scripts/omnivoice/setup.sh`.
+  Luật đọc và bẫy đã gặp: `.claude/skills/create-video/references/giong-omnivoice.md`.
+  Biến tuỳ chọn `OMNIVOICE_*` đặt trong `.env.local`. Claude không đọc/ghi được `.env*`.
+- Không còn ElevenLabs từ bản 3.0.0. Đừng đề xuất lại.
 - Output: `output/<slug>-<ngày>/renders/final.mp4` là file giao, đã có logo, phụ đề, nhạc.
 - Pipeline template cũ (`npm run pipeline`, `templates/evose-*`, foley) đã xoá.
   Lấy lại từ git history nếu cần (commit trước `v3/quy-trinh-moi`).

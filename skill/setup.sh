@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Cài và kiểm máy cho skill dựng series bài giảng 16:9.
 #
-#   bash setup.sh           cài phần thuộc dự án (npm, Chrome cho render), hỏi khoá ElevenLabs
+#   bash setup.sh           cài phần thuộc dự án (npm, Chrome cho render, giọng OmniVoice)
 #   bash setup.sh --check   chỉ kiểm, không cài, không hỏi
 #
 # Script KHÔNG BAO GIỜ tự cài phần mềm hệ thống (brew, apt, choco). Thiếu thì in lệnh để bạn tự cài.
-# Khoá ElevenLabs ghi vào .env.local (quyền 600), không in ra màn hình.
+# Giọng đọc chạy trên máy, không cần khoá API. Cần Mac Apple Silicon và khoảng 9 GB ổ trống.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -53,24 +53,16 @@ FE="${HF_SKILLS_DIR:-$ROOT/vendor/hyperframes-skills}"
 if [ -f "$FE/faceless-explainer/scripts/frame-packets.mjs" ]; then ok "skill faceless-explainer ở $FE"; else bad "skill faceless-explainer" "Không thấy $FE/faceless-explainer. Giải nén lại gói, hoặc sửa HF_SKILLS_DIR"; fi
 if [ -d "$FE/hyperframes-animation/blueprints" ]; then ok "blueprints ở $FE/hyperframes-animation/blueprints"; else bad "blueprints của hyperframes-animation" "Không thấy $FE/hyperframes-animation/blueprints"; fi
 
-echo "== Khoá ElevenLabs (.env.local)"
-has_key() { [ -f .env.local ] && grep -q "^$1=." .env.local; }
-if [ "$CHECK_ONLY" = 0 ] && ! { has_key ELEVENLABS_API_KEY && has_key ELEVENLABS_VOICE_ID; }; then
-  KEY="${ELEVENLABS_API_KEY:-}"; VOICE="${ELEVENLABS_VOICE_ID:-}"
-  if [ -t 0 ]; then
-    [ -z "$KEY" ] && { printf '  Dán ELEVENLABS_API_KEY (không hiện chữ): '; read -rs KEY; echo; }
-    [ -z "$VOICE" ] && { printf '  Dán ELEVENLABS_VOICE_ID (giọng tiếng Việt bạn chọn trong ElevenLabs): '; read -r VOICE; }
-  fi
-  if [ -n "$KEY" ] && [ -n "$VOICE" ]; then
-    umask 077
-    { printf 'TTS_PROVIDER=elevenlabs\n'; printf 'ELEVENLABS_MODEL_ID=eleven_v3\n';
-      printf 'ELEVENLABS_API_KEY=%s\n' "$KEY"; printf 'ELEVENLABS_VOICE_ID=%s\n' "$VOICE"; } > .env.local
-    chmod 600 .env.local
-    unset KEY VOICE
-    ok "đã ghi .env.local"
-  fi
+echo "== Giọng đọc OmniVoice (chạy trên máy)"
+if [ "$CHECK_ONLY" = 0 ] && ! bash scripts/omnivoice/setup.sh --check >/dev/null 2>&1; then
+  echo "  … cài OmniVoice, tải model khoảng 7 GB (lần đầu 10 tới 20 phút)"
+  bash scripts/omnivoice/setup.sh >omnivoice-setup.log 2>&1 || bad "cài OmniVoice" "xem $ROOT/omnivoice-setup.log"
 fi
-if has_key ELEVENLABS_API_KEY && has_key ELEVENLABS_VOICE_ID; then ok ".env.local có khoá và giọng"; else bad "khoá ElevenLabs" "Chạy bash setup.sh trong terminal để nhập, hoặc đặt ELEVENLABS_API_KEY và ELEVENLABS_VOICE_ID rồi chạy lại"; fi
+if bash scripts/omnivoice/setup.sh --check >/dev/null 2>&1; then
+  ok "OmniVoice, 5 model và giọng mẫu"
+else
+  bad "giọng OmniVoice" "Chạy: bash scripts/omnivoice/setup.sh (cần Mac Apple Silicon). Xem chi tiết: bash scripts/omnivoice/setup.sh --check"
+fi
 
 echo "== Tuỳ chọn"
 have asciinema && ok "asciinema" || opt "asciinema (quay terminal)" "$(hint asciinema asciinema)"

@@ -1,6 +1,15 @@
-# Evose Background Music
+# Thư viện nhạc nền
 
-Folder này chứa file nhạc nền cho video.
+`npm run video:music -- <dir>` lấy bài từ thư mục này. Mặc định là `background.mp3`. Chọn bài khác
+bằng dòng `music_file: ten-bai.mp3` trong khối `---` đầu STORYBOARD.md. Chỉ ghi tên file, không ghi
+đường dẫn. Nhạc ngắn hơn video thì tự lặp, 2 giây cuối tắt dần.
+
+| File | Nguồn | Giấy phép |
+|---|---|---|
+| `background.mp3` | YouTube, https://www.youtube.com/watch?v=4hVVsVjgTkU | **Chưa kiểm.** Kiểm trên YouTube Audio Library trước khi đăng video kiếm tiền |
+| `background-cu.mp3` | bản cũ của `background.mp3` | như trên |
+
+Thêm bài mới: đặt file mp3 vào đây, ghi thêm một dòng vào bảng trên kèm nguồn và giấy phép.
 
 ## Cách dùng
 
@@ -31,8 +40,6 @@ https://www.youtube.com/watch?v=4hVVsVjgTkU
 - ✓ Tracks bạn đã mua license
 - ✗ Tránh: bản nhạc thương mại không license rõ ràng
 
-## Volume
-Trong `src/render/brand-finalize.ts`, nhạc được mix với:
-- Volume cơ bản: **80%**, chốt 2026-09-23 (bản E)
-- **Audio ducking**: nhạc hạ ~9 dB khi voice nói, lên lại sau 250ms khi voice nghỉ
-- Tham số FFmpeg: `sidechaincompress=threshold=0.03:ratio=12:attack=20:release=250`
+## Âm lượng
+
+`video:music` ghi nhạc vào `audio_meta.json` với âm lượng 0,14. `video:build` trộn nhạc dưới giọng.

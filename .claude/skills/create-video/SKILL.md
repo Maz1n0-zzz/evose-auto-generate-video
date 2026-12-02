@@ -1,6 +1,6 @@
 ---
 name: create-video
-description: Tạo video tin tức 9:16 cho Evose từ URL bài báo hoặc file .txt tiếng Việt. Một composition HyperFrames duy nhất, có chuyển cảnh, hình bám từng chữ lời đọc, SFX và nhạc nền ElevenLabs, agent chấm độc lập. Trigger khi user muốn tạo video, làm short news, "/create-video <url>", "làm video từ bài này". Output: output/<slug>-<ngày>/renders/final.mp4, đăng được ngay (đã có logo Evose, phụ đề, nhạc).
+description: Tạo video tin tức 9:16 cho Evose từ URL bài báo hoặc file .txt tiếng Việt. Một composition HyperFrames duy nhất, có chuyển cảnh, hình bám từng chữ lời đọc, giọng Nhật Phong (OmniVoice chạy trên máy), SFX và nhạc nền, agent chấm độc lập. Trigger khi user muốn tạo video, làm short news, "/create-video <url>", "làm video từ bài này". Output: output/<slug>-<ngày>/renders/final.mp4, đăng được ngay (đã có logo Evose, phụ đề, nhạc).
 ---
 
 # Tạo video Evose
@@ -20,12 +20,13 @@ khung, đọc kết quả chấm. Việc của máy: các lệnh `npm run video:
 node --version            # >= 20
 ffmpeg -version | head -1
 ls ~/.claude/skills/faceless-explainer/scripts/frame-packets.mjs
+bash scripts/omnivoice/setup.sh --check   # giọng đọc: venv, 5 model, giọng mẫu
 ```
 
 Thiếu skill HyperFrames thì chạy `npx hyperframes skills update faceless-explainer`
-rồi báo user khởi động lại Claude Code. `.env.local` phải có `ELEVENLABS_API_KEY`,
-`ELEVENLABS_VOICE_ID`, `TTS_PROVIDER=elevenlabs`, `ELEVENLABS_MODEL_ID=eleven_v3`.
-Claude KHÔNG đọc/ghi `.env*`. Thiếu key thì lệnh sẽ báo, chuyển nguyên văn cho user.
+rồi báo user khởi động lại Claude Code. Phép kiểm giọng đọc báo thiếu thì nhờ user chạy
+`bash scripts/omnivoice/setup.sh` (tải khoảng 7 GB, chỉ lần đầu). Không cần khoá API nào.
+Claude KHÔNG đọc/ghi `.env*`.
 
 ## Hồ sơ thương hiệu (chọn trước Bước 1)
 
@@ -62,7 +63,7 @@ sửa con số này, đừng nhân nhẩm.
 **Hồ sơ short 30 giây** đổi ba chỗ so với bảng ở Bước 2:
 mục 8 thành 60–70 chữ / 6–8 khung / mỗi khung 1 câu / khoảng 30 giây;
 mục 6 bỏ (khung kết WTC tự lo CTA);
-mục 5 giữ nguyên, nhưng vì ít khung hơn nên tối đa ba khung có thẻ cảm xúc.
+mục 5 giữ nguyên.
 
 ## Hồ sơ bài giảng dài (series YouTube 16:9)
 
@@ -86,8 +87,8 @@ Khác quy trình tin tức ở bảy chỗ:
 3. **Độ dài chương** nhắm 2 phút 30 tới 2 phút 50, tức khoảng 540 tới 600 chữ, 11 tới 13 khung,
    mỗi khung 2 tới 3 câu, khoảng 50 chữ. Tốc độ đo thật trên sáu chương của một tập 17 phút,
    giọng bài giảng ở speed 1.06, dao động từ 3,37 tới 3,7 chữ mỗi giây. Ở mức chậm nhất, 600 chữ
-   ra khoảng 2 phút 58, nên chương giọng chậm thì giữ quanh 570 chữ. Đổi giọng hay đổi speed thì đo lại. Được dùng thuật ngữ, nhưng lần đầu nhắc phải giải
-   thích bằng tiếng Việt đời thường. Số vẫn viết ra chữ. Thẻ cảm xúc vẫn là bảy thẻ ở Bước 2.
+   ra khoảng 2 phút 58, nên chương giọng chậm thì giữ quanh 570 chữ. Các số này đo trên giọng ElevenLabs cũ, giọng Nhật Phong chưa đo. Đổi giọng hay đổi speed thì đo lại. Được dùng thuật ngữ, nhưng lần đầu nhắc phải giải
+   thích bằng tiếng Việt đời thường. Số vẫn viết ra chữ. Không thẻ cảm xúc.
 4. **Khung mở và kết** lấy từ `$DIR/brand/open.html` và `$DIR/brand/close.html` của hồ sơ.
    Khung mở có chỗ chừa `__EPISODE__ __CHAPTER__ __HEADLINE__ __SUB__`. Khung kết chỉ dùng ở
    chương cuối của tập.
@@ -129,7 +130,7 @@ npm run video:join -- output/tap-06 <dir chương 1> <dir chương 2> ... \
 
 **Chi phí:** chưa đo. Ước theo tỉ lệ từ con số 1,5 tới 2 triệu token cho 80 tới 90 giây, một
 chương 2 tới 3 phút vào khoảng 3 tới 5 triệu token, một tập 6 chương khoảng 20 tới 30 triệu
-token, chưa tính ElevenLabs. Dựng một chương thật rồi đo lại trước khi chốt cả series.
+token. Dựng một chương thật rồi đo lại trước khi chốt cả series.
 
 **Chưa kiểm:** phụ đề khổ ngang trên nền sáng chưa render thật lần nào. Mốc hình đứng yên 17%
 chỉ hiệu chuẩn cho khổ dọc, nên số đo của chương chỉ để tham khảo.
@@ -182,11 +183,11 @@ Chụp lỗi thì báo nguyên văn lỗi và hỏi user: chụp tay rồi làm 
 2. **Dễ hiểu cho người lướt TikTok.** Câu ngắn, ít thuật ngữ. Tên công cụ kỹ thuật
    ít người biết thì thay bằng mô tả chức năng. Chỉ giữ tên hãng lớn.
 3. **Không bịa số.** Mọi con số phải có trong bài gốc. Mỗi khung tối đa một con số.
-4. **Số viết ra chữ** vì TTS đọc nghĩa đen: "tám mươi phần trăm", "GPT năm chấm năm",
-   "gấp đôi". Không emoji, URL, ký hiệu `% $ & → # + =` trong lời đọc.
-5. **Thẻ cảm xúc eleven_v3**, chỉ dùng: `[curious] [excited] [thoughtful] [serious]
-   [warm] [sighs] [laughs]`. Tối đa 1 thẻ mỗi khung, khoảng một nửa số khung không
-   có thẻ. Khung đầu và khung cuối nên có.
+4. **Số viết ra chữ** khi cách đọc không hiển nhiên: "GPT năm chấm năm", "gấp đôi". Số đếm,
+   phần trăm và ngày tháng thì `video:voice` tự đổi. Không emoji, URL, ký hiệu `$ & → # + =`.
+5. **Không thẻ cảm xúc** kiểu `[excited]`. OmniVoice đọc to chúng lên. Lệnh tự gỡ thẻ nhưng
+   viết vào là thừa. Luật đọc tên riêng, chữ tiếng Anh và viết tắt ở
+   `references/giong-omnivoice.md`, đọc trước khi viết lời.
 6. **Khung cuối BẮT BUỘC** là đúng câu: "Truy cập evose.ai để tạo ra trợ lý AI của riêng bạn."
    Kèm `**Pad:** 0.5` để logo kết kịp hiện đủ.
 7. **Cấm:** "Cảm ơn bạn đã theo dõi", "trong video này", "hãy cùng", "tóm lại", "có thể thấy".
@@ -198,23 +199,26 @@ Chụp lỗi thì báo nguyên văn lỗi và hỏi user: chụp tay rồi làm 
 npm run video:voice -- $DIR
 ```
 
-Ra `assets/voice/NN.mp3`, `audio_meta.json`, và `.hyperframes/words.txt` — bảng
-`chữ@giây` của từng khung. **Đọc words.txt trước khi viết storyboard**: mọi mốc
-Scene phải lấy từ đây. Đã có giọng thì lệnh không gọi lại ElevenLabs; muốn đọc
-lại (sửa lời) thì xoá `$DIR/assets/voice` rồi chạy lại.
+Giọng Nhật Phong, OmniVoice chạy trên máy (mẫu ở `voices/nhat-phong/`). Mỗi câu sinh 4 bản,
+Whisper và CTC nghe từng bản, lấy bản sạch nhất, rồi CTC nghe lại bản xuất. Video 60 giây
+mất khoảng 25 phút, nên chạy nền. Luật đọc và bẫy: `references/giong-omnivoice.md`.
 
-Hết quota ElevenLabs thì dùng giọng OmniVoice chạy trên máy (clone giọng Nhật Phong từ
-`~/Projects/thu-omnivoice/ref.wav`, bản fine-tune tiếng Việt, 32 bước, chạy trên MPS):
+Ra `assets/voice/NN.mp3`, `NN.omnivoice.json`, `audio_meta.json`, và `.hyperframes/words.txt`,
+là bảng `chữ@giây` của từng khung. **Đọc words.txt trước khi viết storyboard**: mọi mốc
+Scene phải lấy từ đây. Khung đã đọc đúng lời hiện tại thì lệnh bỏ qua. Sửa lời trong
+SCRIPT.md rồi chạy lại là chỉ khung đổi lời được đọc lại.
 
-```bash
-TTS_PROVIDER=omnivoice npm run video:voice -- $DIR                  # đọc mọi dòng
-npm run video:voice -- $DIR --provider omnivoice --lines 5,6        # chỉ đọc lại dòng 5 và 6
-```
+**Đọc phần báo cuối lệnh, xử lý trước khi sang bước 4:**
 
-Mỗi dòng đọc riêng một lần, bỏ thẻ cảm xúc, kéo về -16,5 LUFS, đuôi có 0,2 giây lặng.
-Mốc chữ lấy từ mlx-whisper rồi khớp ngược về lời SCRIPT, ghi thêm `NN.omnivoice.json`
-để lượt `video:voice` sau không đè mốc. Chậm khoảng gấp đôi thời lượng tiếng. Đổi chỗ cài
-bằng `OMNIVOICE_HOME`.
+- `⚠ bản xuất còn chỗ vấp ở khung N`: chạy đúng lệnh `--lines` nó in ra. Vẫn vấp ở cùng
+  chỗ thì báo user kèm mốc giây, vì nhiều khi lỗi nằm ở chữ trong kịch bản (lặp âm kiểu
+  "đang đăng"). **Không tự sửa lời.**
+- `⚠ chữ tiếng Anh model còn đọc lệch`: báo user, đề xuất cách phiên âm. Chỉ khi user chốt
+  mới ghi vào `$DIR/phat-am.json` (dạng `{"Qwen": "Quen"}`) rồi đọc lại các khung đó.
+- `Whisper báo thiếu` mà CTC sạch thường là Whisper nghe sai mặt chữ (Agent thành "Aiden").
+  Đối chiếu trước khi coi là lỗi.
+- **Không tăng tốc giọng (atempo) cho vừa hình.** Cần ngắn hơn thì cắt chữ trong SCRIPT.
+- Máy nghe không thay được tai người. Khi giao video, nhắc user nghe lại giọng bằng tai.
 
 ## Bước 4 — Viết STORYBOARD.md
 
@@ -255,7 +259,7 @@ làm tiếp, không dừng chờ.
 ## Bước 5 — Nhạc, SFX, gói việc
 
 ```bash
-npm run video:music -- $DIR     # ElevenLabs Music, chạy nền được
+npm run video:music -- $DIR     # bài trong assets/music, đổi bài bằng music_file:
 npm run video:sfx -- $DIR
 npm run video:packets -- $DIR
 ```
@@ -360,5 +364,5 @@ lại, chấm lại. Sau vòng 2 còn BLOCKER thì dừng và báo user.
 
 ## Chi phí (nói thật với user khi được hỏi)
 
-Mỗi video khoảng 1,5–2 triệu token Claude (10 worker + chấm) và 20–30 phút, cộng
-phí ElevenLabs cho giọng và nhạc. Sửa một khung chỉ tốn một worker.
+Mỗi video khoảng 1,5–2 triệu token Claude (10 worker + chấm) và 20–30 phút dựng, cộng khoảng
+25 phút đọc giọng trên máy. Giọng và nhạc không tốn phí API. Sửa một khung chỉ tốn một worker.

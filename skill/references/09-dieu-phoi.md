@@ -36,7 +36,7 @@ không ghi dồn cuối buổi. Phiên mới bắt đầu bằng việc đọc S
 | Việc | Tối đa cùng lúc | Lý do |
 |---|---|---|
 | `video:build` có render | 2 | Mỗi render mở một Chrome ẩn và ffmpeg. Ba render làm máy chậm hẳn |
-| `video:voice` | 1 | Giới hạn tốc độ và quota ElevenLabs |
+| `video:voice` | 1 | Mỗi lượt chiếm GPU và vài GB bộ nhớ, hai lượt cùng lúc làm cả hai chậm hẳn |
 | Người dựng khung | 2 mỗi chương | Nhiều hơn thì khó soát, và mỗi người dựng tốn token riêng |
 | Chương đang dựng | khoảng 6 | Trần số agent con chạy cùng lúc của nhiều công cụ AI |
 

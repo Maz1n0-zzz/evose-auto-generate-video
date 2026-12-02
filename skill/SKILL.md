@@ -2,7 +2,7 @@
 name: video-series-bai-giang
 description: >
   Dựng một series bài giảng YouTube tiếng Việt khổ ngang 16:9 từ tài liệu nguồn: lên giáo trình nhiều tập,
-  mỗi tập sáu chương, có minh hoạ thật, quay màn hình, giọng đọc ElevenLabs, nhạc nền, file từng chương và
+  mỗi tập sáu chương, có minh hoạ thật, quay màn hình, giọng đọc OmniVoice chạy trên máy, nhạc nền, file từng chương và
   mốc chương YouTube. Dùng khi người dùng nói "làm series video bài giảng", "dựng khoá học video",
   "làm video YouTube dạy ...", "biến tài liệu này thành series video", "làm một chương video mẫu",
   "nối các chương thành tập". English triggers: "make a Vietnamese lecture video series",
@@ -31,7 +31,7 @@ Mọi đường dẫn tương đối trong skill tính từ `SKILL_DIR`.
 
 ## Luật cứng (đọc trước khi làm bất cứ gì)
 
-1. **Không đọc, không ghi, không in file `.env*`.** Khoá ElevenLabs nằm trong `.env.local`, chỉ lệnh máy đọc.
+1. **Không đọc, không ghi, không in file `.env*`.** Cấu hình riêng của người dùng nằm trong `.env.local`, chỉ lệnh máy đọc.
 2. **Không bịa.** Không bịa số, sự kiện, trích dẫn, code, output. Output trên khung chép từ một lần chạy thật.
 3. **Không dùng hình hay video do AI tạo.** Mỗi chương tối thiểu ba minh hoạ thật.
 4. **Không tự cài phần mềm hệ thống** (brew, apt, choco). Thiếu công cụ thì báo người dùng kèm lệnh cài.
@@ -48,8 +48,8 @@ cd "$SKILL_DIR" && bash setup.sh --check
 Lệnh in từng mục ĐẠT hoặc THIẾU. Thiếu Node, ffmpeg, python3 hay node_modules thì dừng, chép nguyên văn
 dòng báo cho người dùng. Chưa cài lần nào thì người dùng chạy `bash setup.sh`.
 
-Thiếu khoá ElevenLabs thì báo người dùng ngay, nhưng vẫn làm tiếp tới hết việc 3 của Bước 4 (giáo trình,
-minh hoạ, lời đọc). Dừng trước `video:voice` và chờ người dùng nhập khoá bằng `bash setup.sh`.
+Thiếu giọng OmniVoice thì báo người dùng ngay, nhưng vẫn làm tiếp tới hết việc 3 của Bước 4 (giáo trình,
+minh hoạ, lời đọc). Dừng trước `video:voice` và chờ người dùng chạy `bash scripts/omnivoice/setup.sh`.
 Thiếu công cụ tuỳ chọn (asciinema, agg, expect, Whisper, Chrome) thì vẫn làm được, chỉ mất phần đó.
 
 ## Bước 1. Hỏi người dùng năm điều
@@ -132,7 +132,7 @@ Gửi người dùng: đường dẫn file tập, độ dài, LUFS, danh sách f
 |---|---|
 | Token agent mỗi chương 2 tới 3 phút | khoảng 2 tới 2,5 triệu |
 | Token mỗi tập sáu chương | khoảng 12 tới 15 triệu, cộng quay và ghép |
-| Ký tự ElevenLabs mỗi chương | khoảng 2.000 tới 2.900, cộng các lần đọc lại |
+| Đọc giọng một chương 2,5 phút | khoảng một giờ máy, ước từ mức 25 phút cho 60 giây |
 | Render một chương 2,5 phút | 5 tới 15 phút tuỳ máy |
 | Một tập, chạy song song 2 chương | khoảng 4 tới 6 giờ |
 | Một tập, chạy tuần tự | khoảng 8 tới 12 giờ |

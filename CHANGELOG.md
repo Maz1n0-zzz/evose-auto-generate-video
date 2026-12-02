@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.0.0 — 2026-12-02
+
+**Thay đổi phá vỡ: bỏ hẳn ElevenLabs.** Giọng đọc là OmniVoice chạy trên máy, clone giọng mẫu
+Nhật Phong. Nhạc nền lấy từ thư viện trong repo. Không còn khoá API nào.
+
+### Giọng đọc
+
+- `video:voice` sinh từng câu, mỗi câu 4 bản. Whisper và CTC nghe từng bản, giữ bản điểm cao nhất,
+  cắt chỗ ngắt hơi giữa câu, rồi CTC nghe lại file xuất. Khung còn vấp thì lệnh in sẵn lệnh đọc lại.
+- Lời được đổi sang chữ đọc trước khi vào model: Agent thành "Ây jần", số, phần trăm, ngày tháng
+  và viết tắt (MCP, CEO, ASML, EUV) thành chữ. Lời trong SCRIPT.md giữ nguyên.
+- Bảng phiên âm hai lớp: `phat-am.json` ở gốc repo cho thương hiệu, `<dir>/phat-am.json` cho từng
+  video. Khoá `_chua_chot` thêm chữ vào danh sách cảnh báo.
+- Lời không phải tiếng Việt bị chặn từ đầu, vì model, Whisper và CTC đều là bản tiếng Việt.
+- Khung đã đọc đúng lời hiện tại thì bỏ qua. `--lines 5,6` đọc lại riêng vài khung.
+- Cài một lần: `bash scripts/omnivoice/setup.sh` (Mac Apple Silicon, tải khoảng 7 GB model).
+- Luật đọc và bẫy đã gặp: `.claude/skills/create-video/references/giong-omnivoice.md`.
+
+### Nhạc nền
+
+- `video:music` lấy bài từ `assets/music/` (chuyển từ `evose-brand-kit/music/`), lặp cho đủ dài,
+  tắt dần 2 giây cuối. Chọn bài bằng `music_file:`, đổi độ dài bằng `music_length:` trong STORYBOARD.
+- `music_prompt:` không còn tác dụng, lệnh báo khi gặp.
+
+### Đã xoá
+
+- Client ElevenLabs, đường đọc một lần cả bài, `TTS_PROVIDER`, client OmniVoice qua HTTP cũ,
+  ba script đo thử ElevenLabs, `voice.json` của DecodeFX và WTC, gói npm `axios` và `nock`.
+
+### Cần biết trước khi nâng cấp
+
+- Video WTC (tiếng Anh) chưa đọc được: chưa có giọng tiếng Anh.
+- Tốc độ đọc trong tài liệu các brand đo bằng giọng ElevenLabs cũ, phải đo lại.
+- Đọc một video 60 giây mất khoảng 25 phút.
+- Model giọng OmniVoice và model CTC mang giấy phép CC-BY-NC. Chi tiết ở `skill/NOTICE`.
+
 ## 2.1.0 — 2026-08-20
 
 Bản này gỡ nút thắt tồn từ đầu dự án: **giọng đọc lệch ngữ điệu ở chỗ chuyển

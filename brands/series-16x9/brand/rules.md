@@ -95,10 +95,9 @@ nối các chương thành một tập 12 tới 18 phút.
    kèm một so sánh.
 2. **Mỗi khung 2 tới 3 câu.** Kể một mạch, nối bằng "vì", "nên", "còn", "mà".
 3. **Một chương nhắm 2 phút 30 tới 2 phút 50**, tức khoảng 540 tới 600 chữ, chia 11 tới 13 khung.
-   Trần cứng: cả SCRIPT.md tối đa 2900 ký tự lời đọc mỗi lượt `video:voice`.
 4. **Số viết ra chữ** vì TTS đọc nghĩa đen. Không emoji, URL, ký hiệu `% $ & # + =` trong lời đọc.
-5. **Thẻ cảm xúc eleven_v3**, chỉ dùng: `[curious] [excited] [thoughtful] [serious] [warm]
-   [sighs] [laughs]`. Tối đa 1 thẻ mỗi khung, khoảng một nửa số khung không có thẻ.
+5. **Không thẻ cảm xúc** kiểu `[excited]`. Giọng OmniVoice đọc to chúng lên. Luật đọc tên riêng
+   và chữ tiếng Anh ở `.claude/skills/create-video/references/giong-omnivoice.md`.
 6. **Câu kêu gọi "{{CTA}}" CHỈ có ở khung cuối của chương cuối mỗi tập**, kèm `**Pad:** 0.5`.
    Các chương khác kết bằng câu bắc cầu sang chương sau.
    - Khung mở mỗi chương dài 4 tới 5 giây, đúng một câu lời đọc ngắn. Khung mở vẽ xong trước giây 0,3.

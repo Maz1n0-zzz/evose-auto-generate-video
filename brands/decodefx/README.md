@@ -75,10 +75,11 @@ và điền chỗ chừa theo bước 6 của `.claude/skills/create-video/SKILL
 ## Ngôn ngữ và giọng
 
 Video DecodeFX là **tiếng Việt**. `STORYBOARD.md` phải có `lang: vi` ở frontmatter.
-`voice.json` mang giọng riêng và đè `ELEVENLABS_VOICE_ID` trong `.env.local` cho đúng
-thư mục video này.
+Từ bản 3.0.0, DecodeFX đọc bằng giọng Nhật Phong như mọi brand khác. Giọng riêng
+ElevenLabs đã bỏ cùng `voice.json`.
 
-**Tốc độ đọc đo thật ngày 05/10/2026: 2,61 chữ mỗi giây** ở speed 1.06, model `eleven_v3`.
+**Tốc độ đọc dưới đây đo trên giọng ElevenLabs cũ, phải đo lại với giọng Nhật Phong.**
+Đo ngày 05/10/2026: 2,61 chữ mỗi giây ở speed 1.06, model `eleven_v3`.
 Phép đo: 185 chữ ra 70,95 giây, thư mục `decodefx-tvc-gioi-thieu-san-20261005-1420`.
 Chậm hơn giọng Evose cũ 16%, nên nhân nhẩm bằng con số 3,1 là hụt mất khoảng mười giây.
 

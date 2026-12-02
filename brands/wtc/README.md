@@ -17,7 +17,6 @@ Nguồn: Drive brand kit của WTC, nạp ngày 02/10/2026.
 | `overlays/overlay-frame-wtc.html` | Bản gốc của lớp phủ, sửa rồi chụp lại. |
 | `logo/` | 4 lockup × 3 màu (gold, white, black), mỗi cái có `.svg` và `.png` đã cắt sát. |
 | `fonts/` | Acumin Pro 7 nét + JetBrains Mono, đã rút gọn còn latin + tiếng Việt. |
-| `voice.json` | Giọng ElevenLabs riêng của WTC. **Chưa điền `voiceId`.** |
 | `chart/` | Chỗ dành cho bộ vẽ nến. **Chưa xây.** |
 
 ## Màu
@@ -63,14 +62,12 @@ và điền chỗ chừa theo bước 6 của `.claude/skills/create-video/SKILL
 
 ## Ngôn ngữ và giọng
 
-Video WTC là **tiếng Anh**. Hai thứ phải đúng:
+Video WTC là **tiếng Anh**. `STORYBOARD.md` phải có `lang: en` ở frontmatter. Thiếu nó,
+`build.ts` tách cụm phụ đề bằng từ điển tiếng Việt và cắt sai chỗ.
 
-1. `STORYBOARD.md` có `lang: en` ở frontmatter. Thiếu nó, `build.ts` tách cụm phụ đề
-   bằng từ điển tiếng Việt và cắt sai chỗ.
-2. `voice.json` có `voiceId` thật. Nó đè `ELEVENLABS_VOICE_ID` trong `.env.local`
-   cho đúng thư mục video này, nên Evose giữ giọng Việt còn WTC dùng giọng Anh,
-   không phải đổi `.env` qua lại. Để `REPLACE_ME` thì `video:voice` chặn ngay,
-   không gọi API.
+**Từ bản 3.0.0, `video:voice` chưa đọc được video WTC.** Giọng Nhật Phong chỉ đọc tiếng Việt,
+nên lệnh dừng ngay khi gặp lời tiếng Anh. Giọng ElevenLabs tiếng Anh đã bỏ cùng `voice.json`.
+Làm video WTC cần một giọng tiếng Anh mới, chưa chọn.
 
 ## Ba chỗ dễ gãy (đã có chốt chặn)
 
@@ -107,7 +104,6 @@ vì nó bão hoà cao hơn vàng và sẽ bị nhận nhầm làm màu nhấn ch
 - `npm run video:brand -- wtc` chạy thật trên thư mục mới: 11 nhóm file vào đúng chỗ,
   `fonts.css` ra 9 khối và mọi đường dẫn font đều trỏ file có thật.
 - Ba chốt chặn ở trên thử gãy thật từng cái, cả ba đều dừng kèm lời nhắc sửa.
-- Giọng riêng thử hai chiều: `REPLACE_ME` bị chặn trước khi gọi API, ID thật đi tới ElevenLabs.
 - 25 test cho `brand.ts`, tổng 141/141 qua. Thử đục 5 lỗ vào code (bỏ kiểm số lượng lớp phủ,
   bỏ kiểm nét 400, bỏ dọn file cũ, ghi trước khi kiểm, rút font cả file) — test bắt được cả năm.
 
@@ -117,4 +113,5 @@ vì nó bão hoà cao hơn vàng và sẽ bị nhận nhầm làm màu nhấn ch
   phần dựng chưa viết. Khung nào cần chart mà chưa có bộ vẽ thì dùng ảnh chụp thật.
 - **Hồ sơ độ dài short.** `create-video` đang cố định 250–300 chữ, 9–12 khung, 80–90 giây.
   Short 30 giây cần hồ sơ riêng.
-- **Chế độ không lời đọc.** Xương sống thời gian hiện lấy từ `words.txt` của ElevenLabs.
+- **Giọng tiếng Anh.** Xem mục Ngôn ngữ và giọng.
+- **Chế độ không lời đọc.** Xương sống thời gian hiện lấy từ `words.txt` của `video:voice`.

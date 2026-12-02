@@ -82,3 +82,21 @@ class Audio(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFixes(unittest.TestCase):
+    def test_rut_ngat_doan_cat_vuot_cuoi_file_khong_sap(self):
+        x = np.ones(SR, dtype=np.float32)
+        y = rut_ngat(x, [(0.9, 1.5)])
+        self.assertLess(len(y), len(x))
+
+    def test_ctc_khong_nghe_ra_gi_thi_bao_khong_kiem_duoc(self):
+        flags, _ = ctc_flags("tôi đang đọc một câu tiếng việt rất dài",
+                             syl(("ờ", 0, .2), ("ạ", .3, .5)))
+        self.assertTrue(any("không kiểm được" in f for f in flags), flags)
+
+    def test_cau_nhieu_chu_tieng_anh_khong_bi_bao_nham(self):
+        flags, _ = ctc_flags("bước ba, vào workflow, nối hai node",
+                             syl(("bước", 0, .2), ("ba", .2, .4), ("vào", .5, .7), ("uốc", .7, .9),
+                                 ("phlâu", .9, 1.1), ("nối", 1.2, 1.4), ("hai", 1.4, 1.6), ("nốt", 1.6, 1.8)))
+        self.assertEqual(flags, [])

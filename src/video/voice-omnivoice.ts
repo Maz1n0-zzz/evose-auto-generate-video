@@ -92,6 +92,30 @@ export function omnivoiceSetup(env: NodeJS.ProcessEnv = process.env): OmniVoiceS
 
 type PyMode = "gen" | "pick" | "asr" | "check";
 
+/** Đọc kết quả của một lượt omnivoice_lines.py. Thoát lỗi, bị giết, hay file kết quả thiếu đều ném lỗi rõ. */
+export function readPyResult(mode: string, outPath: string, code: number | null, signal: NodeJS.Signals | null): unknown {
+  if (signal) throw new Error(`omnivoice_lines.py ${mode} bị dừng bởi ${signal} (thường do hết bộ nhớ)`);
+  if (code !== 0) throw new Error(`omnivoice_lines.py ${mode} thoát mã ${code}`);
+  try {
+    return JSON.parse(readFileSync(outPath, "utf8"));
+  } catch (e) {
+    throw new Error(`omnivoice_lines.py ${mode}: không đọc được kết quả ${outPath} (${e instanceof Error ? e.message : e})`);
+  }
+}
+
+/** Kết quả của một khung trong bảng Python trả về. Thiếu thì ném lỗi, không dùng giá trị rỗng thay. */
+export function needResult<T>(table: Readonly<Record<string, T>>, id: string, mode: string): T {
+  if (!Object.hasOwn(table, id)) throw new Error(`omnivoice_lines.py ${mode} không trả kết quả cho khung ${id}`);
+  return table[id]!;
+}
+
+/** Dòng nào cũng phải có chữ để đọc. Dòng chỉ có dấu câu làm lượt chọn bản hỏng ở cuối với lỗi khó hiểu. */
+export function assertSpeakable(frame: number, parts: readonly PlannedPart[]): void {
+  if (!parts.length || parts.some((p) => !/[\p{L}\p{N}]/u.test(p.spoken))) {
+    throw new Error(`khung ${frame}: lời không có chữ nào để đọc. Sửa SCRIPT.md trước khi chạy video:voice`);
+  }
+}
+
 function runPy(setup: OmniVoiceSetup, mode: PyMode, job: object, workDir: string): Promise<unknown> {
   const jobPath = join(workDir, `_omni-${mode}-job.json`);
   const outPath = join(workDir, `_omni-${mode}-result.json`);
@@ -103,12 +127,15 @@ function runPy(setup: OmniVoiceSetup, mode: PyMode, job: object, workDir: string
       env: { ...process.env, HF_HOME: setup.hfHome, HF_HUB_OFFLINE: "1", PYTHONWARNINGS: "ignore" },
     });
     p.on("error", rej);
-    p.on("close", (c) => {
-      if (c !== 0) return rej(new Error(`omnivoice_lines.py ${mode} thoát mã ${c}`));
-      const out = JSON.parse(readFileSync(outPath, "utf8"));
-      rmSync(jobPath, { force: true });
-      rmSync(outPath, { force: true });
-      res(out);
+    p.on("close", (code, signal) => {
+      try {
+        res(readPyResult(mode, outPath, code, signal));
+      } catch (e) {
+        rej(e);
+      } finally {
+        rmSync(jobPath, { force: true });
+        rmSync(outPath, { force: true });
+      }
     });
   });
 }
@@ -300,6 +327,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
   const t0 = Date.now();
 
   const plans = new Map(lines.map((l) => [l.frame, planLine(l.text, script.speed, extra, vkey)]));
+  for (const [frame, parts] of plans) assertSpeakable(frame, parts);
   const unsettled = [...new Set(lines.flatMap((l) => unsettledWords(l.text, extra, moreUnsettled)))];
   const variant = (h: string, v: number) => join(cauDir, `${h}_v${v}.wav`);
   const genItems: { id: string; text: string; out: string }[] = [];
@@ -373,7 +401,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
     const id = pad2(l.frame);
     const path = `assets/voice/${id}.mp3`;
     const dur = Number((await getDurationSec(join(dir, path))).toFixed(3));
-    const asr = asrRes[id] ?? { text: "", words: [] };
+    const asr = needResult(asrRes, id, "asr");
     const f = fin.get(l.frame)!;
     const firstAsr = asr.words[0]?.[1] ?? 0;
     const { words, stats } = alignWords(
@@ -381,8 +409,8 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
       asr.words.map(([text, start, end]) => ({ text, start, end })),
       { start: Math.min(firstAsr, 0.1), end: f.speechEnd },
     );
-    const parts = picked[id] ?? [];
-    const check = checked[id] ?? [];
+    const parts = needResult(picked, id, "pick");
+    const check = needResult(checked, id, "check");
     const rec: OmniLineFile = {
       provider: "omnivoice",
       model: setup.model,

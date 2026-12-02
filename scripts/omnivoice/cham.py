@@ -22,6 +22,11 @@ import numpy as np
 SR = 24000
 GAP_SEC = 0.2
 LONG_SILENCE_MS = 700
+# CTC khớp dưới mức này số âm tiết có dấu thì coi như không nghe ra gì, không kiểm được chỗ vấp.
+# Đo trên 464 bản thật ngày 02/12/2026: thấp nhất 0,33, câu ngắn nhiều chữ tiếng Anh. Nên 0,3
+# chỉ bắt file rác hay file lặng, không báo nhầm câu thường.
+MIN_VI_MATCH = 0.3
+MIN_VI_SYLLABLES = 4
 # Whisper nghe "Ây jần" thành đủ kiểu. Gộp về một chữ để không trừ điểm oan.
 _AGENT = re.compile(r"^(agent|agents|agen|eason|aigen|izen|ezen|ây|jần|ejen|aijen|asian|aiden|ethan)$")
 
@@ -58,6 +63,11 @@ def ctc_flags(spoken, syl, gap=GAP_SEC):
         for k in range(size):
             m[b + k] = a + k
     flags, cuts = [], []
+    vi = [i for i, w in enumerate(ref) if not w.isascii()]
+    if len(vi) >= MIN_VI_SYLLABLES:
+        ratio = len(set(m.values()) & set(vi)) / len(vi)
+        if ratio < MIN_VI_MATCH:
+            flags.append(f"CTC chỉ nghe ra {ratio:.0%} âm tiết, không kiểm được chỗ vấp")
     for j in range(1, len(syl)):
         g = syl[j][1] - syl[j - 1][2]
         if g > gap and j in m and j - 1 in m and m[j] == m[j - 1] + 1 and not punct[m[j - 1]]:
@@ -75,7 +85,7 @@ def rut_ngat(x, cuts, sr=SR):
     """
     f = int(sr * 0.01)
     for a, b in sorted(cuts, reverse=True):
-        i, j = int(a * sr), int(b * sr)
+        i, j = max(0, int(a * sr)), min(len(x), int(b * sr))
         if j - i < 2 * f:
             continue
         fade = x[i:i + f] * np.linspace(1, 0, f) + x[j - f:j] * np.linspace(0, 1, f)

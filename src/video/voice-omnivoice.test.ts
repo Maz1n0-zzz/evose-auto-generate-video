@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { REPO_ROOT } from "./lib.js";
-import { DEFAULT_VOICE_DIR, REPO_PHAT_AM, omniLinePath, omnivoiceSetup, planLine, readPronunciations, staleOmniLines } from "./voice-omnivoice.js";
+import { DEFAULT_VOICE_DIR, REPO_PHAT_AM, assertSpeakable, needResult, omniLinePath, readPyResult, omnivoiceSetup, planLine, readPronunciations, staleOmniLines } from "./voice-omnivoice.js";
 
 const line = (frame: number, text: string) => ({ frame, text, padSec: 0 });
 
@@ -150,5 +150,34 @@ describe("readPronunciations", () => {
     const [word, spoken] = Object.entries(rules)[0]!;
     expect(planLine(`Xem ${word} nhé.`, 1)[0]!.spoken).not.toContain(spoken);
     expect(planLine(`Xem ${word} nhé.`, 1, rules)[0]!.spoken).toContain(spoken);
+  });
+});
+
+describe("kết quả Python thiếu hay hỏng thì báo rõ, không lặng lẽ dùng giá trị rỗng", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "pyres-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("thoát mã khác 0 hay bị giết bằng tín hiệu", () => {
+    expect(() => readPyResult("pick", join(dir, "x.json"), 1, null)).toThrow(/pick thoát mã 1/);
+    expect(() => readPyResult("gen", join(dir, "x.json"), null, "SIGKILL")).toThrow(/gen bị dừng bởi SIGKILL/);
+  });
+
+  test("thoát mã 0 mà không có file kết quả hay file hỏng", () => {
+    expect(() => readPyResult("asr", join(dir, "x.json"), 0, null)).toThrow(/asr.*không đọc được kết quả/);
+    writeFileSync(join(dir, "y.json"), "{cụt");
+    expect(() => readPyResult("asr", join(dir, "y.json"), 0, null)).toThrow(/asr.*không đọc được kết quả/);
+  });
+
+  test("thiếu kết quả của một khung", () => {
+    expect(needResult({ "01": 1 }, "01", "asr")).toBe(1);
+    expect(() => needResult({ "01": 1 }, "02", "asr")).toThrow(/asr không trả kết quả cho khung 02/);
+  });
+
+  test("dòng không có chữ nào để đọc thì dừng từ đầu", () => {
+    expect(() => assertSpeakable(3, planLine("...", 1))).toThrow(/khung 3/);
+    expect(() => assertSpeakable(3, planLine("Có chữ.", 1))).not.toThrow();
   });
 });

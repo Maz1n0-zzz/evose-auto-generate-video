@@ -24,6 +24,14 @@ Nhật Phong. Nhạc nền lấy từ thư viện trong repo. Không còn khoá 
   tắt dần 2 giây cuối. Chọn bài bằng `music_file:`, đổi độ dài bằng `music_length:` trong STORYBOARD.
 - `music_prompt:` không còn tác dụng, lệnh báo khi gặp.
 
+### Khoá phụ thuộc và an toàn khi cài
+
+- Năm model ghim theo commit của bản đã nghe thử. Thư viện Python cài từ `requirements.lock` kèm
+  hash. `hyperframes` cài cục bộ, không tải lúc chạy bằng `npx --yes`.
+- Khung không đọc lại thì giữ nguyên duration đã chỉnh tay trong STORYBOARD.
+- Đổi tốc độ, model hay giọng mẫu thì khung tính là cũ và được đọc lại.
+- `music_length` gõ sai hoặc quá 600 giây thì báo lỗi.
+
 ### Đã xoá
 
 - Client ElevenLabs, đường đọc một lần cả bài, `TTS_PROVIDER`, client OmniVoice qua HTTP cũ,

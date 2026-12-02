@@ -33,7 +33,7 @@ export function parseScript(md: string): Script {
     if (!cur) continue;
     const pad = line.match(/^\*\*Pad:\*\*\s*([\d.]+)/i);
     if (pad) cur.padSec = Number(pad[1]);
-    else if (/^( {4}|\t)\S/.test(line)) cur.text = `${cur.text} ${line.trim()}`.trim();
+    else if (/^( {4}|\t)\S/.test(line)) cur.text = `${cur.text} ${line.trim().normalize("NFC")}`.trim();
   }
   const bad = lines.filter((l) => !l.text);
   if (bad.length) throw new Error(`SCRIPT.md: khung ${bad.map((l) => l.frame).join(", ")} không có lời đọc (lời phải thụt lề 4 dấu cách)`);

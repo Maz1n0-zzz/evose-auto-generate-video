@@ -19,6 +19,30 @@ describe("staleOmniLines", () => {
     writeFileSync(omniLinePath(dir, frame), JSON.stringify({ provider, text, duration_s: 1, words: [] }));
   };
 
+  const voicedWith = (frame: number, text: string, extra: object) => {
+    writeFileSync(join(dir, `${String(frame).padStart(2, "0")}.mp3`), "x");
+    writeFileSync(omniLinePath(dir, frame), JSON.stringify({ provider: "omnivoice", text, duration_s: 1, words: [], ...extra }));
+  };
+
+  test("đổi tốc độ đọc hay đổi giọng thì khung tính là cũ", () => {
+    voicedWith(1, "Một.", { speed: 1.0, voice: "g1" });
+    voicedWith(2, "Hai.", { speed: 1.06, voice: "g0" });
+    voicedWith(3, "Ba.", { speed: 1.06, voice: "g1" });
+    const lines = [{ frame: 1, text: "Một.", padSec: 0 }, { frame: 2, text: "Hai.", padSec: 0 }, { frame: 3, text: "Ba.", padSec: 0 }];
+    expect(staleOmniLines(dir, lines, { speed: 1.06, voice: "g1" })).toEqual([1, 2]);
+  });
+
+  test("bản ghi cũ không có tốc độ và giọng thì không bắt đọc lại", () => {
+    voiced(1, "Một.");
+    expect(staleOmniLines(dir, [{ frame: 1, text: "Một.", padSec: 0 }], { speed: 1.06, voice: "g1" })).toEqual([]);
+  });
+
+  test("bản ghi hỏng JSON thì báo rõ khung nào", () => {
+    writeFileSync(join(dir, "01.mp3"), "x");
+    writeFileSync(omniLinePath(dir, 1), "{hỏng");
+    expect(() => staleOmniLines(dir, [{ frame: 1, text: "Một.", padSec: 0 }])).toThrow(/01\.omnivoice\.json/);
+  });
+
   test("khung đã đọc đúng lời thì bỏ qua, khung chưa đọc thì đọc", () => {
     voiced(1, "Câu một.");
     expect(staleOmniLines(dir, [line(1, "Câu một."), line(2, "Câu hai.")])).toEqual([2]);
@@ -62,6 +86,10 @@ describe("planLine", () => {
     const parts = planLine("Có 8 Agent. Mỗi Agent một việc.", 1.06);
     expect(parts.map((p) => p.orig)).toEqual(["Có 8 Agent.", "Mỗi Agent một việc."]);
     expect(parts.map((p) => p.spoken)).toEqual(["Có tám Ây jần.", "Mỗi Ây jần một việc."]);
+  });
+
+  test("đổi giọng mẫu hay model thì hash đổi, nên không dùng lại bản sinh bằng giọng cũ", () => {
+    expect(planLine("Một câu.", 1.06, {}, "giongA")[0]!.hash).not.toBe(planLine("Một câu.", 1.06, {}, "giongB")[0]!.hash);
   });
 
   test("sửa một câu không đổi hash của câu kia, nên bản đã sinh của câu kia được dùng lại", () => {

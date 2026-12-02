@@ -21,8 +21,8 @@ import { join } from "node:path";
 import { REPO_ROOT, syncDurations, projectDir, readAudioMeta, type VoiceEntry } from "./lib.js";
 import { parseScript } from "./parse.js";
 import { parseLineSelection } from "../tts/omnivoice-align.js";
-import { staleOmniLines, voiceWithOmniVoice } from "./voice-omnivoice.js";
-import { durationsToSync } from "./voice-lines.js";
+import { omnivoiceSetup, staleOmniLines, voiceKey, voiceWithOmniVoice } from "./voice-omnivoice.js";
+import { durationsToSync, framesToSync } from "./voice-lines.js";
 
 // Biến tuỳ chọn OMNIVOICE_* (vd OMNIVOICE_HOME trỏ về bản cài sẵn) đặt được trong file env của repo.
 config({ path: join(REPO_ROOT, ".env.local"), quiet: true });
@@ -48,13 +48,14 @@ async function main(): Promise<void> {
   const dir = projectDir(args.dir, "Dùng: npm run video:voice -- <thư mục dự án> [--lines 5,6]");
   const script = parseScript(readFileSync(join(dir, "SCRIPT.md"), "utf8"));
   const voiceDir = join(dir, "assets", "voice");
-  const lines = args.lines ?? staleOmniLines(voiceDir, script.lines);
+  const stale = staleOmniLines(voiceDir, script.lines, { speed: script.speed, voice: voiceKey(omnivoiceSetup()) });
+  const lines = args.lines ?? stale;
   if (!lines.length) {
-    console.log("✓ mọi khung đã có giọng OmniVoice đúng lời hiện tại, không đọc lại (--lines N để đọc lại)");
-  } else {
-    await voiceWithOmniVoice(dir, script, lines, { fresh: args.lines !== undefined });
+    console.log("✓ mọi khung đã có giọng OmniVoice đúng lời, tốc độ và giọng hiện tại, không đọc lại (--lines N để đọc lại)");
+    return;
   }
-  syncStoryboard(dir, readAudioMeta(dir).voices, args.lines);
+  await voiceWithOmniVoice(dir, script, lines, { fresh: args.lines !== undefined });
+  syncStoryboard(dir, readAudioMeta(dir).voices, framesToSync(args.lines, stale));
 }
 
 function syncStoryboard(dir: string, voices: readonly VoiceEntry[], only?: readonly number[]): void {

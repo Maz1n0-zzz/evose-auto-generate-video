@@ -43,6 +43,34 @@ describe("spokenText: chỉ đổi chữ đưa vào model", () => {
   });
 });
 
+describe("splitSentences: chữ nối tiếng Việt đầu câu không bị tách", () => {
+  test.each(["Tuy nhiên, chúng ta cần làm.", "Sau đó, mọi việc xong.", "Khi đó, đội mới biết."])("%s", (t) => {
+    expect(splitSentences(t).map((p) => p.text)).toEqual([t]);
+  });
+
+  test("chuỗi tên có chữ nối tiếng Việt vẫn tách", () => {
+    expect(splitSentences("ChatGPT và Claude, đều viết tốt.").map((p) => p.text)).toEqual(["ChatGPT và Claude,", "đều viết tốt."]);
+  });
+});
+
+describe("spokenText: số dính chữ và phân số", () => {
+  test("số dính chữ được tách ra để model không đọc liền", () => {
+    expect(spokenText("GPT-4o và H100")).toBe("GPT bốn o và H một trăm");
+  });
+
+  test("24/7 không đọc thành ngày", () => {
+    expect(spokenText("Hỗ trợ 24/7.")).toBe("Hỗ trợ hai mươi bốn trên bảy.");
+  });
+
+  test("tỉ số ngoài dải ngày tháng đọc là 'trên'", () => {
+    expect(spokenText("tỉ số 40/50")).toBe("tỉ số bốn mươi trên năm mươi");
+  });
+
+  test("cách đọc trong phat-am.json có ký tự $ vẫn giữ nguyên", () => {
+    expect(spokenText("Giá A", { A: "đô $& x" })).toBe("Giá đô $& x");
+  });
+});
+
 describe("splitSentences: sinh từng câu một để không nuốt chữ", () => {
   test("tách theo dấu hết câu, ngắt hết câu 0,35s", () => {
     expect(splitSentences("Câu một. Câu hai! Câu ba?")).toEqual([

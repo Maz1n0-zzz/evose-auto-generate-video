@@ -273,3 +273,10 @@ describe("readFormat", () => {
     expect(readFormat(sb("format: 1080x1920   # TikTok, Shorts, Reels"))).toEqual({ w: 1080, h: 1920 });
   });
 });
+
+describe("parseScript chuẩn hoá NFC", () => {
+  it("lời gõ ở dạng NFD (dấu tách rời) thành NFC", () => {
+    const md = "# SCRIPT\n\n## Line 1 — A (Frame 1)\n\n    " + "Việt Nam".normalize("NFD") + "\n\n## Line 2 — B (Frame 2)\n\n    Hai.\n";
+    expect(parseScript(md).lines[0]!.text).toBe("Việt Nam".normalize("NFC"));
+  });
+});

@@ -56,6 +56,16 @@ export interface OmniVoiceSetup {
 /** Giọng mặc định nằm trong repo. Đổi giọng bằng OMNIVOICE_REF_WAV và OMNIVOICE_REF_TEXT. */
 export const DEFAULT_VOICE_DIR = join(REPO_ROOT, "voices", "nhat-phong");
 
+/**
+ * Dấu vân tay của giọng: model, số bước, nội dung ref.wav và ref.txt. Đổi một trong các thứ đó
+ * là bản đã sinh không còn đúng giọng, nên dấu này vào tên file bản sinh và vào bản ghi từng khung.
+ */
+export function voiceKey(s: Pick<OmniVoiceSetup, "model" | "steps" | "refWav" | "refText">): string {
+  const h = createHash("md5").update(`${s.model}|${s.steps}|`);
+  for (const p of [s.refWav, s.refText]) h.update(existsSync(p) ? readFileSync(p) : `thiếu:${p}`).update("|");
+  return h.digest("hex").slice(0, 8);
+}
+
 export function omnivoiceSetup(env: NodeJS.ProcessEnv = process.env): OmniVoiceSetup {
   const home = env.OMNIVOICE_HOME ?? join(REPO_ROOT, ".omnivoice");
   const s: OmniVoiceSetup = {
@@ -164,6 +174,10 @@ export interface OmniLineFile {
   parts?: PartReport[];
   /** Cờ vấp CTC nghe được trên chính bản xuất NN.mp3. Rỗng là sạch. */
   check?: string[];
+  /** Tốc độ đọc lúc sinh. */
+  speed?: number;
+  /** Dấu vân tay giọng lúc sinh, xem voiceKey. */
+  voice?: string;
 }
 
 export function omniLinePath(voiceDir: string, frame: number): string {
@@ -175,13 +189,25 @@ export function omniLinePath(voiceDir: string, frame: number): string {
  * Bản đọc cũ bằng ElevenLabs (NN.line.json, _take.json) tính là chưa có, để một video
  * không lẫn hai giọng.
  */
-export function staleOmniLines(voiceDir: string, lines: Script["lines"]): number[] {
+export function staleOmniLines(
+  voiceDir: string,
+  lines: Script["lines"],
+  current: { speed?: number; voice?: string } = {},
+): number[] {
   return lines
     .filter((l) => {
       const p = omniLinePath(voiceDir, l.frame);
       if (!existsSync(p) || !existsSync(join(voiceDir, `${pad2(l.frame)}.mp3`))) return true;
-      const rec = JSON.parse(readFileSync(p, "utf8")) as Partial<OmniLineFile>;
-      return rec.provider !== "omnivoice" || rec.text !== l.text;
+      let rec: Partial<OmniLineFile>;
+      try {
+        rec = JSON.parse(readFileSync(p, "utf8")) as Partial<OmniLineFile>;
+      } catch (e) {
+        throw new Error(`${p} hỏng (${e instanceof Error ? e.message : e}). Xoá file đó để đọc lại khung này.`);
+      }
+      if (rec.provider !== "omnivoice" || rec.text !== l.text) return true;
+      // Bản ghi cũ chưa có hai trường này thì không bắt đọc lại.
+      if (rec.speed !== undefined && current.speed !== undefined && rec.speed !== current.speed) return true;
+      return rec.voice !== undefined && current.voice !== undefined && rec.voice !== current.voice;
     })
     .map((l) => l.frame);
 }
@@ -235,10 +261,15 @@ export interface PlannedPart {
 }
 
 /** Một dòng SCRIPT thành các câu sẽ sinh riêng. Phép tính thuần, không chạm file. */
-export function planLine(text: string, speed: number, extra: Readonly<Record<string, string>> = {}): PlannedPart[] {
+export function planLine(
+  text: string,
+  speed: number,
+  extra: Readonly<Record<string, string>> = {},
+  voice = "",
+): PlannedPart[] {
   return splitSentences(text).map((p) => {
     const spoken = spokenText(p.text, extra);
-    const hash = "t" + createHash("md5").update(`${spoken}|${speed}`).digest("hex").slice(0, 8);
+    const hash = "t" + createHash("md5").update(`${spoken}|${speed}|${voice}`).digest("hex").slice(0, 8);
     // Whisper so với lời gốc, nhưng thẻ cảm xúc không được đọc lên nên phải bỏ khỏi lời gốc.
     return { orig: stripAudioTags(p.text), spoken, pauseSec: p.pauseSec, hash };
   });
@@ -257,6 +288,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
     );
   }
   const setup = omnivoiceSetup();
+  const vkey = voiceKey(setup);
   const voiceDir = join(dir, "assets", "voice");
   const cauDir = join(voiceDir, "_cau");
   mkdirSync(cauDir, { recursive: true });
@@ -267,7 +299,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
   const { rules: extra, unsettled: moreUnsettled } = readPronunciations(dir);
   const t0 = Date.now();
 
-  const plans = new Map(lines.map((l) => [l.frame, planLine(l.text, script.speed, extra)]));
+  const plans = new Map(lines.map((l) => [l.frame, planLine(l.text, script.speed, extra, vkey)]));
   const unsettled = [...new Set(lines.flatMap((l) => unsettledWords(l.text, extra, moreUnsettled)))];
   const variant = (h: string, v: number) => join(cauDir, `${h}_v${v}.wav`);
   const genItems: { id: string; text: string; out: string }[] = [];
@@ -362,6 +394,8 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only: read
       spoken: plans.get(l.frame)!.map((p) => p.spoken),
       parts,
       check,
+      speed: script.speed,
+      voice: vkey,
     };
     writeFileSync(omniLinePath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
     // Dọn mốc của bản đọc cũ bằng ElevenLabs, nếu video này từng đọc bằng nó.

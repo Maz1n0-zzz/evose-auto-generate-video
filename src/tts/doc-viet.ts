@@ -44,13 +44,20 @@ const say = (parts: string[]) => parts.join(" ");
  */
 export function spokenText(text: string, extra: Readonly<Record<string, string>> = {}): string {
   let s = stripAudioTags(text);
-  for (const [from, to] of Object.entries(extra)) s = s.replace(wordRe(from, "g"), to);
+  // Hàm thay thế, để ký tự $ trong cách đọc không bị hiểu là mẫu thay thế của replace.
+  for (const [from, to] of Object.entries(extra)) s = s.replace(wordRe(from, "g"), () => to);
   for (const [re, to] of DEFAULT_RULES) s = s.replace(re, to);
   // Ngoặc đơn thành hai dấu phẩy. Không thêm chữ nối, vì chữ nào cũng có lúc đổi nghĩa câu.
   s = s.replace(/\s*\(([^)]*)\)\s*([.!?…])/g, ", $1$2").replace(/\s*\(([^)]*)\)/g, ", $1,");
-  s = s.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g, (_, d, m, y) =>
-    say([...readNumberVi(Number(d)), "tháng", ...readNumberVi(Number(m)), ...(y ? ["năm", ...readNumberVi(Number(y))] : [])]),
-  );
+  // Số dính chữ (GPT-4o, H100) tách ra, không thì chữ số đổi thành chữ dính vào "Hmột trăm".
+  s = s.replace(/(\p{L})-?(\d)/gu, "$1 $2").replace(/(\d)(\p{L})/gu, "$1 $2");
+  s = s.replace(/\b24\/7\b/g, "hai mươi bốn trên bảy");
+  s = s.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g, (all, d, m, y) => {
+    const [dd, mm] = [Number(d), Number(m)];
+    if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return all;
+    return say([...readNumberVi(dd), "tháng", ...readNumberVi(mm), ...(y ? ["năm", ...readNumberVi(Number(y))] : [])]);
+  });
+  s = s.replace(/\b(\d+)\/(\d+)\b/g, (_, a, b) => say([...readNumeral(a), "trên", ...readNumeral(b)]));
   s = s.replace(/(\d+(?:[.,]\d+)*)\s?%/g, (_, n) => say([...readNumeral(n), "phần", "trăm"]));
   s = s.replace(/\d+(?:[.,]\d+)*/g, (n) => say(readNumeral(n)));
   return s.replace(/,\s*,/g, ",").replace(/[ \t]{2,}/g, " ").trim();
@@ -62,10 +69,18 @@ export interface SentencePart {
   pauseSec: number;
 }
 
-/** Đoạn ngắn trước dấu phẩy mà có chữ viết hoa kiểu tên riêng: "Gemini", "ChatGPT hay Claude". */
+/** Chữ nối được phép đứng giữa các tên trong một chuỗi tên. */
+const NAME_JOINERS = new Set(["và", "hay", "hoặc", "với", "cùng"]);
+
+/**
+ * Đoạn ngắn trước dấu phẩy chỉ gồm tên kiểu tiếng Anh: "Gemini", "ChatGPT hay Claude".
+ * Mọi chữ phải là chữ Latin không dấu hoặc chữ nối, nên "Tuy nhiên", "Sau đó" không bị tách.
+ */
 const isNameLike = (seg: string) => {
-  const words = seg.trim().split(/\s+/);
-  return words.length <= 3 && words.some((w) => /^[A-Z][A-Za-z0-9]*[A-Z0-9]?[a-zA-Z0-9]*$/.test(w) && /[A-Z]/.test(w));
+  const words = stripAudioTags(seg).trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  if (!words.every((w) => NAME_JOINERS.has(w.toLowerCase()) || /^[A-Za-z0-9.+-]+$/.test(w))) return false;
+  return words.some((w) => /^[A-Z]/.test(w));
 };
 
 /**

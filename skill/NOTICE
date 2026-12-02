@@ -4,7 +4,7 @@ Mã nguồn của gói này theo giấy phép MIT (xem LICENSE).
 Gói này dùng hoặc kèm theo các thành phần của bên thứ ba sau.
 
 1. HyperFrames (HeyGen), giấy phép Apache-2.0. https://github.com/heygen-com/hyperframes
-   CLI `hyperframes` được tải qua npx lúc chạy, không kèm trong gói.
+   CLI `hyperframes` 0.8.96 cài cục bộ bằng npm ci, không kèm trong gói.
    vendor/hyperframes-skills/ là bản chép skill faceless-explainer, hyperframes-animation và phần
    references của skill hyperframes, kèm LICENSE-Apache-2.0.txt. Thay đổi: bỏ file test, đổi tên
    SKILL.md thành SKILL.upstream.md. Chi tiết ở vendor/hyperframes-skills/README.md.
@@ -17,11 +17,11 @@ Gói này dùng hoặc kèm theo các thành phần của bên thứ ba sau.
    văn bản giấy phép đi kèm cùng thư mục.
 
 4. Thư viện npm (cài bằng npm ci, không kèm trong gói):
-   @vntk/dictionary MIT, dotenv BSD-2-Clause, p-limit MIT, zod MIT,
+   hyperframes Apache-2.0, @vntk/dictionary MIT, dotenv BSD-2-Clause, p-limit MIT, zod MIT,
    puppeteer-core Apache-2.0, tsx MIT, typescript Apache-2.0, vitest MIT.
 
-5. Giọng mẫu trong voices/nhat-phong/ (ref.wav, ref.txt): giọng thật của Nhật Phong, kèm theo gói theo
-   quyết định của chủ repo gốc. Không dùng để mạo danh, hay để đọc nội dung mà người đó không đứng tên.
+5. Giọng mẫu trong voices/nhat-phong/ (ref.wav, ref.txt): giọng thật của Nhật Phong, kèm theo gói khi
+   Nhật Phong đã đồng ý. Không dùng để mạo danh, hay để đọc nội dung mà người đó không đứng tên.
    Muốn dùng giọng của mình thì đặt OMNIVOICE_REF_WAV và OMNIVOICE_REF_TEXT.
 
 6. Model giọng và model nghe, tải về lúc chạy scripts/omnivoice/setup.sh, không kèm trong gói.
@@ -33,6 +33,7 @@ Gói này dùng hoặc kèm theo các thành phần của bên thứ ba sau.
      Đọc điều khoản của Boson AI trước khi dùng.
    - mlx-community/whisper-large-v3-turbo: bản chuyển đổi của openai/whisper-large-v3-turbo (MIT).
    - nguyenvulebinh/wav2vec2-base-vietnamese-250h (bắt chỗ vấp): CC-BY-NC-4.0.
+   Chủ repo gốc chọn dùng các model này theo điều khoản CC-BY-NC.
    CC-BY-NC cấm dùng thương mại. Kênh YouTube có kiếm tiền là dùng thương mại. Người dùng tự kiểm giấy
    phép và tự chịu trách nhiệm.
 

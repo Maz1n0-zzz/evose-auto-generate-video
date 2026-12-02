@@ -6,7 +6,7 @@ bằng dòng `music_file: ten-bai.mp3` trong khối `---` đầu STORYBOARD.md. 
 
 | File | Nguồn | Giấy phép |
 |---|---|---|
-| `background.mp3` | YouTube, https://www.youtube.com/watch?v=4hVVsVjgTkU | **Chưa kiểm.** Kiểm trên YouTube Audio Library trước khi đăng video kiếm tiền |
+| `background.mp3` | YouTube, https://www.youtube.com/watch?v=4hVVsVjgTkU | Chủ repo đã kiểm ngày 02/12/2026, dùng được cho video đăng kênh |
 | `background-cu.mp3` | bản cũ của `background.mp3` | như trên |
 
 Thêm bài mới: đặt file mp3 vào đây, ghi thêm một dòng vào bảng trên kèm nguồn và giấy phép.

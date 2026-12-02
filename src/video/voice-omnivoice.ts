@@ -1,20 +1,14 @@
 /**
- * Đường giọng OmniVoice chạy trên máy (TTS_PROVIDER=omnivoice hoặc `--provider omnivoice`).
+ * Giọng đọc của `npm run video:voice`: OmniVoice chạy trên máy, clone giọng Nhật Phong
+ * từ voices/nhat-phong bằng bản fine-tune tiếng Việt.
  *
- * Dùng khi hết quota ElevenLabs. Mỗi dòng SCRIPT đọc riêng một lần (OmniVoice không
- * nối ngữ điệu giữa các lần gọi), clone giọng từ ref.wav bằng bản fine-tune tiếng
- * Việt. Mốc chữ lấy từ mlx-whisper rồi khớp ngược về lời SCRIPT (omnivoice-align.ts).
- *
- * Ghi đúng định dạng của đường ElevenLabs: assets/voice/NN.mp3, audio_meta.json
- * voices[], .hyperframes/words.txt. Thêm NN.omnivoice.json giữ mốc chữ, để lượt
- * `video:voice` sau (kể cả bằng ElevenLabs) không đè mốc của dòng đã đọc lại.
- *
- * `--lines 5,6` chỉ đọc lại các dòng đó, giữ nguyên file và mốc của dòng khác.
+ * Mỗi dòng SCRIPT đọc riêng (OmniVoice không nối ngữ điệu giữa các lần gọi). Mốc chữ lấy
+ * từ mlx-whisper rồi khớp ngược về lời SCRIPT (omnivoice-align.ts). Ghi assets/voice/NN.mp3,
+ * NN.omnivoice.json, audio_meta.json voices[] và .hyperframes/words.txt.
  */
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   detectSilences,
@@ -47,19 +41,24 @@ export interface OmniVoiceSetup {
   steps: number;
 }
 
+/** Giọng mặc định nằm trong repo. Đổi giọng bằng OMNIVOICE_REF_WAV và OMNIVOICE_REF_TEXT. */
+export const DEFAULT_VOICE_DIR = join(REPO_ROOT, "voices", "nhat-phong");
+
 export function omnivoiceSetup(env: NodeJS.ProcessEnv = process.env): OmniVoiceSetup {
-  const home = env.OMNIVOICE_HOME ?? join(homedir(), "Projects", "thu-omnivoice");
+  const home = env.OMNIVOICE_HOME ?? join(REPO_ROOT, ".omnivoice");
   const s: OmniVoiceSetup = {
     python: env.OMNIVOICE_PYTHON ?? join(home, ".venv", "bin", "python"),
     hfHome: env.OMNIVOICE_HF_HOME ?? join(home, "hf"),
-    refWav: env.OMNIVOICE_REF_WAV ?? join(home, "ref.wav"),
-    refText: env.OMNIVOICE_REF_TEXT ?? join(home, "ref.txt"),
+    refWav: env.OMNIVOICE_REF_WAV ?? join(DEFAULT_VOICE_DIR, "ref.wav"),
+    refText: env.OMNIVOICE_REF_TEXT ?? join(DEFAULT_VOICE_DIR, "ref.txt"),
     model: env.OMNIVOICE_MODEL ?? "splendor1811/omnivoice-vietnamese",
     asrModel: env.OMNIVOICE_ASR_MODEL ?? "mlx-community/whisper-large-v3-turbo",
     steps: Number(env.OMNIVOICE_STEPS ?? 32),
   };
   for (const [what, p] of [["python của venv OmniVoice", s.python], ["ref.wav", s.refWav], ["ref.txt", s.refText]] as const) {
-    if (!existsSync(p)) throw new Error(`OmniVoice: không thấy ${what} ở ${p} (đặt OMNIVOICE_HOME hoặc biến riêng)`);
+    if (!existsSync(p)) {
+      throw new Error(`OmniVoice: không thấy ${what} ở ${p}. Cài bằng: bash scripts/omnivoice/setup.sh (hoặc đặt OMNIVOICE_HOME)`);
+    }
   }
   return s;
 }
@@ -136,14 +135,35 @@ export function omniLinePath(voiceDir: string, frame: number): string {
   return join(voiceDir, `${pad2(frame)}.omnivoice.json`);
 }
 
-export async function voiceWithOmniVoice(dir: string, script: Script, only?: number[]): Promise<void> {
+/**
+ * Khung cần đọc: chưa có NN.mp3, chưa có bản OmniVoice, hoặc lời đã sửa sau lượt đọc.
+ * Bản đọc cũ bằng ElevenLabs (NN.line.json, _take.json) tính là chưa có, để một video
+ * không lẫn hai giọng.
+ */
+export function staleOmniLines(voiceDir: string, lines: Script["lines"]): number[] {
+  return lines
+    .filter((l) => {
+      const p = omniLinePath(voiceDir, l.frame);
+      if (!existsSync(p) || !existsSync(join(voiceDir, `${pad2(l.frame)}.mp3`))) return true;
+      const rec = JSON.parse(readFileSync(p, "utf8")) as Partial<OmniLineFile>;
+      return rec.provider !== "omnivoice" || rec.text !== l.text;
+    })
+    .map((l) => l.frame);
+}
+
+export interface VoiceOptions {
+  /** Bỏ các bản câu đã sinh trước, sinh mới hết. Bật khi đọc lại bằng --lines. */
+  fresh?: boolean;
+}
+
+export async function voiceWithOmniVoice(dir: string, script: Script, only: readonly number[], _opts: VoiceOptions = {}): Promise<void> {
   const setup = omnivoiceSetup();
   const voiceDir = join(dir, "assets", "voice");
   mkdirSync(voiceDir, { recursive: true });
   const frames = new Set(script.lines.map((l) => l.frame));
-  const bad = (only ?? []).filter((f) => !frames.has(f));
+  const bad = only.filter((f) => !frames.has(f));
   if (bad.length) throw new Error(`--lines: SCRIPT.md không có khung ${bad.join(", ")}`);
-  const lines = only ? script.lines.filter((l) => only.includes(l.frame)) : script.lines;
+  const lines = script.lines.filter((l) => only.includes(l.frame));
   const t0 = Date.now();
   console.log(`… OmniVoice (${setup.model}, ${setup.steps} bước) đọc ${lines.length} dòng: ${lines.map((l) => l.frame).join(", ")}`);
 
@@ -191,7 +211,7 @@ export async function voiceWithOmniVoice(dir: string, script: Script, only?: num
       asr_text: asr.text,
     };
     writeFileSync(omniLinePath(voiceDir, l.frame), JSON.stringify(rec, null, 1));
-    // Bản đọc lại bằng ElevenLabs của dòng này (nếu có) hết đúng, và nó được ưu tiên khi đọc mốc.
+    // Mốc của bản đọc cũ (ElevenLabs) hết đúng, và readLineRecord ưu tiên nó nên phải xoá.
     rmSync(join(voiceDir, `${id}.line.json`), { force: true });
     byFrame.set(l.frame, toVoiceEntry(l.frame, path, rec));
     const g = genRes.items[id];
@@ -215,7 +235,7 @@ export function toVoiceEntry(frame: number, path: string, rec: Pick<OmniLineFile
   };
 }
 
-/** Cùng định dạng words.txt của đường ElevenLabs. */
+/** Bảng mốc chữ dễ đọc, mỗi khung một đoạn. */
 export function wordsTable(voices: readonly VoiceEntry[]): string {
   return (
     voices

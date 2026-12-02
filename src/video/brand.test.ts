@@ -59,7 +59,6 @@ function makeFixture(): void {
   writeFileSync(join(brand, "logo", "demo-mark-gold.png"), "x");
   writeFileSync(join(brand, "overlays", "overlay-demo.png"), "x");
   writeFileSync(join(brand, "caption-skin.html"), SKIN);
-  writeFileSync(join(brand, "voice.json"), JSON.stringify({ voiceId: "abc123", modelId: "eleven_v3" }));
   templateSkin = join(root, "template", ".hyperframes", "caption-skin.html");
   mkdirSync(join(root, "template", ".hyperframes"), { recursive: true });
   writeFileSync(templateSkin, TEMPLATE_SKIN);
@@ -175,17 +174,6 @@ describe("plan — chặn trước khi ghi", () => {
       () => writeFileSync(join(brand, "caption-skin.html"), SKIN.replace("var GROUPS = [];", "")),
       /thiếu móc/,
     ],
-    ["voice.json hỏng cú pháp", () => writeFileSync(join(brand, "voice.json"), "{nope"), /JSON hỏng/],
-    [
-      "voice.json có voiceId không phải chuỗi",
-      () => writeFileSync(join(brand, "voice.json"), JSON.stringify({ voiceId: 123 })),
-      /sai định dạng/,
-    ],
-    [
-      "voice.json có modelId rỗng",
-      () => writeFileSync(join(brand, "voice.json"), JSON.stringify({ voiceId: "ok", modelId: "" })),
-      /sai định dạng/,
-    ],
     ["thiếu frame.md", () => rmSync(join(brand, "brand", "frame.md")), /thiếu brand\/frame\.md/],
     ["thiếu rules.md", () => rmSync(join(brand, "brand", "rules.md")), /thiếu brand\/rules\.md/],
   ])("%s", (_name, breakIt, message) => {
@@ -193,12 +181,6 @@ describe("plan — chặn trước khi ghi", () => {
     expect(() => plan(brand, "demo", dir)).toThrow(message);
     // Tính chất quan trọng nhất: hỏng thì KHÔNG để lại thư mục lắp nửa chừng.
     expect(dirFiles()).toEqual([]);
-  });
-
-  test("voiceId REPLACE_ME vẫn lắp được, chỉ cảnh báo — điền ID là việc sau", () => {
-    writeFileSync(join(brand, "voice.json"), JSON.stringify({ voiceId: "REPLACE_ME" }));
-    const ops = plan(brand, "demo", dir);
-    expect(ops.find((o) => o.label.includes("voice.json"))?.label).toMatch(/CHƯA ĐIỀN/);
   });
 });
 
@@ -215,7 +197,6 @@ describe("plan — kết quả sau khi ghi", () => {
       "brand/open.html",
       "brand/overlay.png",
       "brand/rules.md",
-      "brand/voice.json",
       "frame.md",
     ]);
   });
@@ -235,17 +216,14 @@ describe("plan — kết quả sau khi ghi", () => {
     expect(readdirSync(join(dir, "assets", "fonts")).sort()).toEqual(["Demo-Bold.woff2", "Demo-Book.woff2"]);
   });
 
-  test("lắp đè brand khác thì dọn skin và voice cũ, không ship nhầm giọng", () => {
+  test("lắp đè brand khác thì dọn skin cũ, không ship nhầm phụ đề", () => {
     run();
-    expect(existsSync(join(dir, "brand", "voice.json"))).toBe(true);
     expect(existsSync(join(dir, ".hyperframes", "caption-skin.html"))).toBe(true);
 
-    // brand thứ hai không có giọng riêng và không có skin riêng
-    rmSync(join(brand, "voice.json"));
+    // brand thứ hai không có skin riêng
     rmSync(join(brand, "caption-skin.html"));
     run();
 
-    expect(existsSync(join(dir, "brand", "voice.json"))).toBe(false);
     // Skin thì KHÔNG xoá: build.ts cần skin để tìm --cap-band-top. Brand không có skin
     // riêng phải nhận lại bản template, không phải bản của brand trước.
     expect(readFileSync(join(dir, ".hyperframes", "caption-skin.html"), "utf8")).toBe(TEMPLATE_SKIN);

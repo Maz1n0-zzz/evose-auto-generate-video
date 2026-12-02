@@ -19,3 +19,4 @@ assets/screenshot-*.png
 
 # OmniVoice: venv và model (khoảng 8 GB), cài bằng scripts/omnivoice/setup.sh
 .omnivoice/
+__pycache__/

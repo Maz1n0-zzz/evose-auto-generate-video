@@ -62,11 +62,6 @@ describe("video:brand ai-engineer", () => {
     );
   });
 
-  test("không có voice.json: dùng giọng tiếng Việt mặc định trong .env.local", () => {
-    plan(BRAND, "ai-engineer", dir).forEach((op) => op.run());
-    expect(files()).not.toContain("brand/voice.json");
-  });
-
   test("fonts.css có đủ ba @font-face trỏ vào assets/fonts", () => {
     plan(BRAND, "ai-engineer", dir).forEach((op) => op.run());
     const css = readFileSync(join(dir, "brand", "fonts.css"), "utf8");

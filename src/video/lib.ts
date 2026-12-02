@@ -97,14 +97,6 @@ export function assertBrandComplete(dir: string): void {
   }
 }
 
-/** Giọng đọc riêng của một thương hiệu, đặt ở `<dir>/brand/voice.json`. */
-export const BrandVoiceSchema = z.object({
-  voiceId: z.string().min(1),
-  modelId: z.string().min(1).optional(),
-  note: z.string().optional(),
-});
-export type BrandVoice = z.infer<typeof BrandVoiceSchema>;
-
 /** Đọc JSON kèm đường dẫn trong thông báo lỗi — SyntaxError trần không nói file nào hỏng. */
 export function readJsonFile(p: string): unknown {
   try {
@@ -112,30 +104,6 @@ export function readJsonFile(p: string): unknown {
   } catch (e) {
     throw new Error(`${p}: JSON hỏng — ${e instanceof Error ? e.message : e}`);
   }
-}
-
-/**
- * Giọng của thương hiệu, nếu thư mục video có `brand/voice.json`.
- *
- * Trước đây `ELEVENLABS_VOICE_ID` trong `.env.local` là giọng duy nhất, nên làm video
- * tiếng Anh phải sửa `.env` rồi nhớ sửa lại — dễ ship nhầm giọng. File này đè lên biến
- * môi trường cho đúng một thư mục video.
- */
-export function brandVoice(dir: string): BrandVoice | undefined {
-  const p = join(dir, "brand", "voice.json");
-  if (!existsSync(p)) return undefined;
-  const raw = readJsonFile(p);
-  if (typeof raw === "object" && raw !== null && (raw as { voiceId?: unknown }).voiceId === "REPLACE_ME") {
-    throw new Error(
-      `${p}: chưa điền voiceId thật (đang là "REPLACE_ME"). ` +
-        `Lấy ID ở elevenlabs.io → Voices → ⋮ → Copy voice ID, rồi điền vào brands/<brand>/voice.json.`,
-    );
-  }
-  const parsed = BrandVoiceSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(`${p}: sai định dạng — ${parsed.error.issues.map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`).join("; ")}`);
-  }
-  return parsed.data;
 }
 
 /** Thư mục scripts của skill faceless-explainer (HyperFrames). Bản chép ở vendor/hyperframes-skills. */

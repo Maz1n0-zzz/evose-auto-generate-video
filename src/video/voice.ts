@@ -15,13 +15,17 @@
  *   npm run video:voice -- <dir> --lines 5,6
  */
 
+import { config } from "dotenv";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { syncDurations, projectDir, readAudioMeta, type VoiceEntry } from "./lib.js";
+import { REPO_ROOT, syncDurations, projectDir, readAudioMeta, type VoiceEntry } from "./lib.js";
 import { parseScript } from "./parse.js";
 import { parseLineSelection } from "../tts/omnivoice-align.js";
 import { staleOmniLines, voiceWithOmniVoice } from "./voice-omnivoice.js";
 import { durationsToSync } from "./voice-lines.js";
+
+// Biến tuỳ chọn OMNIVOICE_* (vd OMNIVOICE_HOME trỏ về bản cài sẵn) đặt được trong file env của repo.
+config({ path: join(REPO_ROOT, ".env.local"), quiet: true });
 
 function parseArgs(argv: readonly string[]): { dir?: string; lines?: number[] } {
   const out: { dir?: string; lines?: number[] } = {};

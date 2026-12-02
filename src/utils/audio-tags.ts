@@ -1,15 +1,8 @@
 /**
- * Thẻ cảm xúc trong `voiceText` — dạng `[excited]`, `[laughs]`, `[whispers]`.
+ * Thẻ cảm xúc kiểu `[excited]`, `[laughs]` có thể còn sót trong SCRIPT.md cũ.
  *
- * Model `eleven_v3` của ElevenLabs đọc các thẻ này như chỉ dẫn diễn xuất và
- * KHÔNG phát âm chúng. Nhưng cùng một `voiceText` còn được dùng cho hai việc
- * khác, ở đó thẻ là rác:
- *
- *   - `script.txt` (CapCut bắt phụ đề) → thẻ sẽ hiện lên màn hình.
- *   - TTS không phải ElevenLabs (OmniVoice) → máy ĐỌC TO chữ "excited".
- *
- * Vì vậy chỉ giữ thẻ đúng một chỗ: lúc gửi cho ElevenLabs. Mọi chỗ khác gọi
- * `stripAudioTags` trước.
+ * OmniVoice không hiểu thẻ, nó ĐỌC TO chữ "excited". Phụ đề và `script.txt` cũng không
+ * được hiện thẻ. Vì vậy mọi chỗ dùng lời đọc đều gọi `stripAudioTags` trước.
  */
 
 /**
@@ -34,28 +27,4 @@ export function stripAudioTags(text: string): string {
 export function hasAudioTags(text: string): boolean {
     AUDIO_TAG.lastIndex = 0;
     return AUDIO_TAG.test(text);
-}
-
-/** Một thẻ cảm xúc và vị trí của nó trong chuỗi. */
-export interface FoundAudioTag {
-    /** Nguyên văn kể cả ngoặc vuông, vd `[excited]`. */
-    literal: string;
-    /** Chỉ số ký tự đầu tiên của thẻ. */
-    index: number;
-}
-
-/**
- * Liệt kê mọi thẻ cảm xúc kèm vị trí.
- *
- * Cần vị trí để đối chiếu với bảng mốc thời gian trả về từ TTS — nhờ đó biết
- * được model đã HIỂU thẻ là chỉ dẫn hay lỡ ĐỌC TO nó lên.
- */
-export function findAudioTags(text: string): FoundAudioTag[] {
-    AUDIO_TAG.lastIndex = 0;
-    const found: FoundAudioTag[] = [];
-    let m: RegExpExecArray | null;
-    while ((m = AUDIO_TAG.exec(text)) !== null) {
-        found.push({ literal: m[0], index: m.index });
-    }
-    return found;
 }

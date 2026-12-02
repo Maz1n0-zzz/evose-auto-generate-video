@@ -10,7 +10,6 @@
  *   (rút từ rules)  → <dir>/brand/fonts.css         build.ts dùng thay bộ font mặc định
  *   overlays/*.png  → <dir>/brand/overlay.png       lib.ts overlayPng() đọc
  *   caption-skin    → <dir>/.hyperframes/caption-skin.html
- *   voice.json      → <dir>/brand/voice.json        voice.ts đè ELEVENLABS_VOICE_ID
  *   fonts/*         → <dir>/assets/fonts/
  *   logo/*-gold.*   → <dir>/assets/brand/       bộ nào không có file -gold. thì chép mọi
  *                                                 file ảnh trong logo/; thư mục đích được
@@ -30,7 +29,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { BrandVoiceSchema, REPO_ROOT, projectDir, readJsonFile } from "./lib.js";
+import { REPO_ROOT, projectDir, readJsonFile } from "./lib.js";
 import { brandTokens, parseBrandConfig, renderTokens, resolveLogo, writeOverlay, type BrandConfig } from "./brand-config.js";
 
 const BRANDS_DIR = join(REPO_ROOT, "brands");
@@ -177,25 +176,6 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
     );
   }
 
-  // --- giọng riêng (tuỳ chọn) ---
-  const voiceSrc = join(brand, "voice.json");
-  const voiceDest = join(dir, "brand", "voice.json");
-  let voiceNote = "";
-  if (existsSync(voiceSrc)) {
-    const raw = readJsonFile(voiceSrc) as { voiceId?: unknown };
-    if (raw?.voiceId === "REPLACE_ME") {
-      voiceNote = "  ⚠ CHƯA ĐIỀN voiceId — npm run video:voice sẽ chặn cho tới khi điền";
-    } else {
-      const parsed = BrandVoiceSchema.safeParse(raw);
-      if (!parsed.success) {
-        throw new Error(
-          `${voiceSrc}: sai định dạng — ${parsed.error.issues.map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`).join("; ")}`,
-        );
-      }
-      voiceNote = ` (${parsed.data.voiceId})`;
-    }
-  }
-
   // ===== kiểm xong, từ đây mới ghi =====
 
   add("brand/rules.md", () => {
@@ -260,9 +240,8 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
     for (const f of logos) copyFileSync(join(brand, "logo", f), join(d, f));
   });
 
-  // Phụ đề và giọng là tuỳ chọn. Lắp đè brand khác mà giữ lại skin hay voice.json cũ
-  // là ship nhầm giọng, không có cảnh báo nào. voice.json thì xoá được (voice.ts rơi về
-  // .env.local), còn skin thì KHÔNG: build.ts cần nó để tìm --cap-band-top, xoá đi là gãy
+  // Phụ đề là tuỳ chọn. Lắp đè brand khác mà giữ lại skin cũ là ship nhầm phụ đề, không
+  // có cảnh báo nào. Nhưng skin thì KHÔNG xoá được: build.ts cần nó để tìm --cap-band-top, xoá đi là gãy
   // build. Brand không có skin riêng thì chép lại bản template đè lên skin đang có, kể
   // cả skin của brand lắp trước. Thư mục chưa có skin nào (không do video:new dựng) thì
   // để nguyên, đúng như các file template khác mà lệnh này không tự dựng.
@@ -273,10 +252,6 @@ export function plan(brand: string, name: string, dir: string, templateSkin: str
     } else if (existsSync(skinDest)) {
       copyFileSync(templateSkin, skinDest);
     }
-  });
-  add(existsSync(voiceSrc) ? `brand/voice.json${voiceNote}` : "brand/voice.json (không có, dùng .env.local)", () => {
-    if (existsSync(voiceSrc)) copyFileSync(voiceSrc, voiceDest);
-    else if (existsSync(voiceDest)) rmSync(voiceDest);
   });
 
   for (const f of ["open.html", "close.html"] as const) {
